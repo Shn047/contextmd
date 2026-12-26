@@ -1,0 +1,952 @@
+{
+  "environment": {
+    "date": "2026-12-26 14:25 UTC",
+    "platform": "macOS-26.6.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "processor": "arm",
+    "cpu_count": 8,
+    "python": "3.12.16",
+    "versions": {
+      "pdfplumber": "0.11.11",
+      "pdfminer.six": "20260107",
+      "python-docx": "1.2.0",
+      "pypdf": "7.4.2",
+      "markitdown": "0.1.10",
+      "mammoth": "1.13.1",
+      "tiktoken": "0.14.0"
+    },
+    "tokenizer": "cl100k_base",
+    "runs_per_measurement": 3,
+    "timing": "wall clock, median of runs, in-process (no HTTP or worker process), warm after the first run",
+    "network_guard": true
+  },
+  "fixtures": {
+    "report.pdf": "demo: running header, ruled table, scanned page",
+    "simple.pdf": "plain paragraphs",
+    "repeated-body.pdf": "same sentence in the body of every page",
+    "two-column.pdf": "two columns, rows not aligned",
+    "two-column-aligned.pdf": "two columns, rows aligned",
+    "mixed.pdf": "text plus a chart image",
+    "scanned.pdf": "image-only pages",
+    "blank.pdf": "blank page",
+    "long.pdf": "90 pages of text (timing)",
+    "encrypted.pdf": "password-protected PDF",
+    "basic.docx": "Word: heading, table, lists, link, Thai and Chinese",
+    "sections.docx": "Word: repeated heading names",
+    "hard.docx": "Word: merged and nested cells, tracked insertion, picture",
+    "encrypted.docx": "password-protected Word file",
+    "legacy.doc": "old binary Word (.doc)"
+  },
+  "results": {
+    "report.pdf": {
+      "pypdf": {
+        "status": "ok",
+        "median_ms": 2.3,
+        "facts_expected": 19,
+        "facts_found": 19,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 3,
+        "rows_ok": 3,
+        "invented": [],
+        "headers_left": {
+          "Rooftop Beekeeping Study - Draft for review": 4
+        },
+        "repeats_kept": {},
+        "tokens": 179,
+        "characters": 701
+      },
+      "markitdown": {
+        "status": "ok",
+        "median_ms": 16.9,
+        "facts_expected": 19,
+        "facts_found": 19,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 3,
+        "rows_ok": 3,
+        "invented": [],
+        "headers_left": {
+          "Rooftop Beekeeping Study - Draft for review": 4
+        },
+        "repeats_kept": {},
+        "tokens": 205,
+        "characters": 804
+      },
+      "contextmd": {
+        "status": "ok",
+        "median_ms": 12.5,
+        "facts_expected": 19,
+        "facts_found": 19,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 3,
+        "rows_ok": 3,
+        "invented": [],
+        "headers_left": {
+          "Rooftop Beekeeping Study - Draft for review": 4
+        },
+        "repeats_kept": {},
+        "tokens": 214,
+        "characters": 829,
+        "warnings_detected": [
+          "POSSIBLE_SCAN"
+        ],
+        "warnings_missed": [],
+        "false_alarms": []
+      },
+      "contextmd-cleaned": {
+        "status": "ok",
+        "median_ms": 12.4,
+        "facts_expected": 19,
+        "facts_found": 19,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 3,
+        "rows_ok": 3,
+        "invented": [],
+        "headers_left": {
+          "Rooftop Beekeeping Study - Draft for review": 0
+        },
+        "repeats_kept": {},
+        "tokens": 150,
+        "characters": 617,
+        "warnings_detected": [
+          "POSSIBLE_SCAN"
+        ],
+        "warnings_missed": [],
+        "false_alarms": []
+      }
+    },
+    "simple.pdf": {
+      "pypdf": {
+        "status": "ok",
+        "median_ms": 0.7,
+        "facts_expected": 4,
+        "facts_found": 4,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 0,
+        "rows_ok": 0,
+        "invented": [],
+        "headers_left": {},
+        "repeats_kept": {},
+        "tokens": 109,
+        "characters": 504
+      },
+      "markitdown": {
+        "status": "ok",
+        "median_ms": 15.0,
+        "facts_expected": 4,
+        "facts_found": 4,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 0,
+        "rows_ok": 0,
+        "invented": [],
+        "headers_left": {},
+        "repeats_kept": {},
+        "tokens": 109,
+        "characters": 509
+      },
+      "contextmd": {
+        "status": "ok",
+        "median_ms": 7.0,
+        "facts_expected": 4,
+        "facts_found": 4,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 0,
+        "rows_ok": 0,
+        "invented": [],
+        "headers_left": {},
+        "repeats_kept": {},
+        "tokens": 106,
+        "characters": 510,
+        "warnings_detected": [],
+        "warnings_missed": [],
+        "false_alarms": []
+      },
+      "contextmd-cleaned": {
+        "status": "ok",
+        "median_ms": 7.5,
+        "facts_expected": 4,
+        "facts_found": 4,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 0,
+        "rows_ok": 0,
+        "invented": [],
+        "headers_left": {},
+        "repeats_kept": {},
+        "tokens": 106,
+        "characters": 510,
+        "warnings_detected": [],
+        "warnings_missed": [],
+        "false_alarms": []
+      }
+    },
+    "repeated-body.pdf": {
+      "pypdf": {
+        "status": "ok",
+        "median_ms": 1.6,
+        "facts_expected": 4,
+        "facts_found": 4,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 0,
+        "rows_ok": 0,
+        "invented": [],
+        "headers_left": {
+          "Field manual": 4
+        },
+        "repeats_kept": {
+          "Remember to record the hive weight before feeding.": 4
+        },
+        "tokens": 108,
+        "characters": 530
+      },
+      "markitdown": {
+        "status": "ok",
+        "median_ms": 19.0,
+        "facts_expected": 4,
+        "facts_found": 4,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 0,
+        "rows_ok": 0,
+        "invented": [],
+        "headers_left": {
+          "Field manual": 4
+        },
+        "repeats_kept": {
+          "Remember to record the hive weight before feeding.": 4
+        },
+        "tokens": 111,
+        "characters": 543
+      },
+      "contextmd": {
+        "status": "ok",
+        "median_ms": 8.6,
+        "facts_expected": 4,
+        "facts_found": 4,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 0,
+        "rows_ok": 0,
+        "invented": [],
+        "headers_left": {
+          "Field manual": 4
+        },
+        "repeats_kept": {
+          "Remember to record the hive weight before feeding.": 4
+        },
+        "tokens": 108,
+        "characters": 539,
+        "warnings_detected": [],
+        "warnings_missed": [],
+        "false_alarms": []
+      },
+      "contextmd-cleaned": {
+        "status": "ok",
+        "median_ms": 8.7,
+        "facts_expected": 4,
+        "facts_found": 4,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 0,
+        "rows_ok": 0,
+        "invented": [],
+        "headers_left": {
+          "Field manual": 0
+        },
+        "repeats_kept": {
+          "Remember to record the hive weight before feeding.": 4
+        },
+        "tokens": 96,
+        "characters": 483,
+        "warnings_detected": [],
+        "warnings_missed": [],
+        "false_alarms": []
+      }
+    },
+    "two-column.pdf": {
+      "pypdf": {
+        "status": "ok",
+        "median_ms": 1.9,
+        "facts_expected": 24,
+        "facts_found": 24,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 0,
+        "rows_ok": 0,
+        "invented": [],
+        "headers_left": {},
+        "repeats_kept": {},
+        "tokens": 456,
+        "characters": 1895,
+        "in_order": true
+      },
+      "markitdown": {
+        "status": "ok",
+        "median_ms": 43.1,
+        "facts_expected": 24,
+        "facts_found": 24,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 0,
+        "rows_ok": 0,
+        "invented": [],
+        "headers_left": {},
+        "repeats_kept": {},
+        "tokens": 456,
+        "characters": 1920,
+        "in_order": false
+      },
+      "contextmd": {
+        "status": "ok",
+        "median_ms": 25.4,
+        "facts_expected": 24,
+        "facts_found": 24,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 0,
+        "rows_ok": 0,
+        "invented": [],
+        "headers_left": {},
+        "repeats_kept": {},
+        "tokens": 432,
+        "characters": 1919,
+        "in_order": true,
+        "warnings_detected": [
+          "MULTI_COLUMN"
+        ],
+        "warnings_missed": [],
+        "false_alarms": []
+      },
+      "contextmd-cleaned": {
+        "status": "ok",
+        "median_ms": 25.4,
+        "facts_expected": 24,
+        "facts_found": 24,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 0,
+        "rows_ok": 0,
+        "invented": [],
+        "headers_left": {},
+        "repeats_kept": {},
+        "tokens": 432,
+        "characters": 1919,
+        "in_order": true,
+        "warnings_detected": [
+          "MULTI_COLUMN"
+        ],
+        "warnings_missed": [],
+        "false_alarms": []
+      }
+    },
+    "two-column-aligned.pdf": {
+      "pypdf": {
+        "status": "ok",
+        "median_ms": 1.8,
+        "facts_expected": 24,
+        "facts_found": 24,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 0,
+        "rows_ok": 0,
+        "invented": [],
+        "headers_left": {},
+        "repeats_kept": {},
+        "tokens": 456,
+        "characters": 1895,
+        "in_order": true
+      },
+      "markitdown": {
+        "status": "ok",
+        "median_ms": 44.4,
+        "facts_expected": 24,
+        "facts_found": 24,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 0,
+        "rows_ok": 0,
+        "invented": [],
+        "headers_left": {},
+        "repeats_kept": {},
+        "tokens": 456,
+        "characters": 1920,
+        "in_order": false
+      },
+      "contextmd": {
+        "status": "ok",
+        "median_ms": 27.0,
+        "facts_expected": 24,
+        "facts_found": 24,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 0,
+        "rows_ok": 0,
+        "invented": [],
+        "headers_left": {},
+        "repeats_kept": {},
+        "tokens": 432,
+        "characters": 1919,
+        "in_order": true,
+        "warnings_detected": [
+          "MULTI_COLUMN"
+        ],
+        "warnings_missed": [],
+        "false_alarms": []
+      },
+      "contextmd-cleaned": {
+        "status": "ok",
+        "median_ms": 26.7,
+        "facts_expected": 24,
+        "facts_found": 24,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 0,
+        "rows_ok": 0,
+        "invented": [],
+        "headers_left": {},
+        "repeats_kept": {},
+        "tokens": 432,
+        "characters": 1919,
+        "in_order": true,
+        "warnings_detected": [
+          "MULTI_COLUMN"
+        ],
+        "warnings_missed": [],
+        "false_alarms": []
+      }
+    },
+    "mixed.pdf": {
+      "pypdf": {
+        "status": "ok",
+        "median_ms": 0.5,
+        "facts_expected": 1,
+        "facts_found": 1,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 0,
+        "rows_ok": 0,
+        "invented": [],
+        "headers_left": {},
+        "repeats_kept": {},
+        "tokens": 16,
+        "characters": 78
+      },
+      "markitdown": {
+        "status": "ok",
+        "median_ms": 7.6,
+        "facts_expected": 1,
+        "facts_found": 1,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 0,
+        "rows_ok": 0,
+        "invented": [],
+        "headers_left": {},
+        "repeats_kept": {},
+        "tokens": 16,
+        "characters": 79
+      },
+      "contextmd": {
+        "status": "ok",
+        "median_ms": 1.9,
+        "facts_expected": 1,
+        "facts_found": 1,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 0,
+        "rows_ok": 0,
+        "invented": [],
+        "headers_left": {},
+        "repeats_kept": {},
+        "tokens": 16,
+        "characters": 78,
+        "warnings_detected": [
+          "IMAGES_NOT_EXTRACTED"
+        ],
+        "warnings_missed": [],
+        "false_alarms": []
+      },
+      "contextmd-cleaned": {
+        "status": "ok",
+        "median_ms": 1.8,
+        "facts_expected": 1,
+        "facts_found": 1,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 0,
+        "rows_ok": 0,
+        "invented": [],
+        "headers_left": {},
+        "repeats_kept": {},
+        "tokens": 16,
+        "characters": 78,
+        "warnings_detected": [
+          "IMAGES_NOT_EXTRACTED"
+        ],
+        "warnings_missed": [],
+        "false_alarms": []
+      }
+    },
+    "scanned.pdf": {
+      "pypdf": {
+        "status": "ok",
+        "median_ms": 0.8,
+        "facts_expected": 0,
+        "facts_found": 0,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 0,
+        "rows_ok": 0,
+        "invented": [],
+        "headers_left": {},
+        "repeats_kept": {},
+        "tokens": 1,
+        "characters": 2
+      },
+      "markitdown": {
+        "status": "ok",
+        "median_ms": 6.2,
+        "facts_expected": 0,
+        "facts_found": 0,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 0,
+        "rows_ok": 0,
+        "invented": [],
+        "headers_left": {},
+        "repeats_kept": {},
+        "tokens": 0,
+        "characters": 0
+      },
+      "contextmd": {
+        "status": "ok",
+        "median_ms": 2.3,
+        "facts_expected": 0,
+        "facts_found": 0,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 0,
+        "rows_ok": 0,
+        "invented": [],
+        "headers_left": {},
+        "repeats_kept": {},
+        "tokens": 24,
+        "characters": 109,
+        "warnings_detected": [
+          "NO_TEXT_RECOVERED",
+          "POSSIBLE_SCAN"
+        ],
+        "warnings_missed": [],
+        "false_alarms": []
+      },
+      "contextmd-cleaned": {
+        "status": "ok",
+        "median_ms": 1.9,
+        "facts_expected": 0,
+        "facts_found": 0,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 0,
+        "rows_ok": 0,
+        "invented": [],
+        "headers_left": {},
+        "repeats_kept": {},
+        "tokens": 24,
+        "characters": 109,
+        "warnings_detected": [
+          "NO_TEXT_RECOVERED",
+          "POSSIBLE_SCAN"
+        ],
+        "warnings_missed": [],
+        "false_alarms": []
+      }
+    },
+    "blank.pdf": {
+      "pypdf": {
+        "status": "ok",
+        "median_ms": 0.3,
+        "facts_expected": 0,
+        "facts_found": 0,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 0,
+        "rows_ok": 0,
+        "invented": [],
+        "headers_left": {},
+        "repeats_kept": {},
+        "tokens": 0,
+        "characters": 0
+      },
+      "markitdown": {
+        "status": "ok",
+        "median_ms": 6.1,
+        "facts_expected": 0,
+        "facts_found": 0,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 0,
+        "rows_ok": 0,
+        "invented": [],
+        "headers_left": {},
+        "repeats_kept": {},
+        "tokens": 0,
+        "characters": 0
+      },
+      "contextmd": {
+        "status": "ok",
+        "median_ms": 0.6,
+        "facts_expected": 0,
+        "facts_found": 0,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 0,
+        "rows_ok": 0,
+        "invented": [],
+        "headers_left": {},
+        "repeats_kept": {},
+        "tokens": 0,
+        "characters": 0,
+        "warnings_detected": [
+          "BLANK_PAGE",
+          "NO_TEXT_RECOVERED"
+        ],
+        "warnings_missed": [],
+        "false_alarms": []
+      },
+      "contextmd-cleaned": {
+        "status": "ok",
+        "median_ms": 0.6,
+        "facts_expected": 0,
+        "facts_found": 0,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 0,
+        "rows_ok": 0,
+        "invented": [],
+        "headers_left": {},
+        "repeats_kept": {},
+        "tokens": 0,
+        "characters": 0,
+        "warnings_detected": [
+          "BLANK_PAGE",
+          "NO_TEXT_RECOVERED"
+        ],
+        "warnings_missed": [],
+        "false_alarms": []
+      }
+    },
+    "long.pdf": {
+      "pypdf": {
+        "status": "ok",
+        "median_ms": 137.9,
+        "facts_expected": 0,
+        "facts_found": 0,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 0,
+        "rows_ok": 0,
+        "invented": [],
+        "headers_left": {},
+        "repeats_kept": {},
+        "tokens": 55080,
+        "characters": 255508
+      },
+      "markitdown": {
+        "status": "ok",
+        "median_ms": 4838.8,
+        "facts_expected": 0,
+        "facts_found": 0,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 0,
+        "rows_ok": 0,
+        "invented": [],
+        "headers_left": {},
+        "repeats_kept": {},
+        "tokens": 55169,
+        "characters": 257129
+      },
+      "contextmd": {
+        "status": "ok",
+        "median_ms": 3331.2,
+        "facts_expected": 0,
+        "facts_found": 0,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 0,
+        "rows_ok": 0,
+        "invented": [],
+        "headers_left": {},
+        "repeats_kept": {},
+        "tokens": 52920,
+        "characters": 257039,
+        "warnings_detected": [],
+        "warnings_missed": [],
+        "false_alarms": []
+      },
+      "contextmd-cleaned": {
+        "status": "ok",
+        "median_ms": 3384.4,
+        "facts_expected": 0,
+        "facts_found": 0,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 0,
+        "rows_ok": 0,
+        "invented": [],
+        "headers_left": {},
+        "repeats_kept": {},
+        "tokens": 52920,
+        "characters": 257039,
+        "warnings_detected": [],
+        "warnings_missed": [],
+        "false_alarms": []
+      }
+    },
+    "encrypted.pdf": {
+      "pypdf": {
+        "status": "failed",
+        "error": "FileNotDecryptedError",
+        "expected_failure": true
+      },
+      "markitdown": {
+        "status": "failed",
+        "error": "FileConversionException",
+        "expected_failure": true
+      },
+      "contextmd": {
+        "status": "failed",
+        "error": "PDF_ENCRYPTED",
+        "expected_failure": true
+      },
+      "contextmd-cleaned": {
+        "status": "failed",
+        "error": "PDF_ENCRYPTED",
+        "expected_failure": true
+      }
+    },
+    "basic.docx": {
+      "pypdf": {
+        "status": "not_applicable"
+      },
+      "markitdown": {
+        "status": "ok",
+        "median_ms": 102.8,
+        "facts_expected": 18,
+        "facts_found": 18,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 2,
+        "rows_ok": 2,
+        "invented": [],
+        "headers_left": {},
+        "repeats_kept": {},
+        "tokens": 155,
+        "characters": 457
+      },
+      "contextmd": {
+        "status": "ok",
+        "median_ms": 11.7,
+        "facts_expected": 18,
+        "facts_found": 18,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 2,
+        "rows_ok": 2,
+        "invented": [],
+        "headers_left": {},
+        "repeats_kept": {},
+        "tokens": 135,
+        "characters": 406,
+        "warnings_detected": [],
+        "warnings_missed": [],
+        "false_alarms": []
+      },
+      "contextmd-cleaned": {
+        "status": "ok",
+        "median_ms": 11.8,
+        "facts_expected": 18,
+        "facts_found": 18,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 2,
+        "rows_ok": 2,
+        "invented": [],
+        "headers_left": {},
+        "repeats_kept": {},
+        "tokens": 135,
+        "characters": 406,
+        "warnings_detected": [],
+        "warnings_missed": [],
+        "false_alarms": []
+      }
+    },
+    "sections.docx": {
+      "pypdf": {
+        "status": "not_applicable"
+      },
+      "markitdown": {
+        "status": "ok",
+        "median_ms": 102.0,
+        "facts_expected": 9,
+        "facts_found": 9,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 2,
+        "rows_ok": 2,
+        "invented": [],
+        "headers_left": {},
+        "repeats_kept": {},
+        "tokens": 68,
+        "characters": 213
+      },
+      "contextmd": {
+        "status": "ok",
+        "median_ms": 7.1,
+        "facts_expected": 9,
+        "facts_found": 9,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 2,
+        "rows_ok": 2,
+        "invented": [],
+        "headers_left": {},
+        "repeats_kept": {},
+        "tokens": 63,
+        "characters": 206,
+        "warnings_detected": [],
+        "warnings_missed": [],
+        "false_alarms": []
+      },
+      "contextmd-cleaned": {
+        "status": "ok",
+        "median_ms": 6.8,
+        "facts_expected": 9,
+        "facts_found": 9,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 2,
+        "rows_ok": 2,
+        "invented": [],
+        "headers_left": {},
+        "repeats_kept": {},
+        "tokens": 63,
+        "characters": 206,
+        "warnings_detected": [],
+        "warnings_missed": [],
+        "false_alarms": []
+      }
+    },
+    "hard.docx": {
+      "pypdf": {
+        "status": "not_applicable"
+      },
+      "markitdown": {
+        "status": "ok",
+        "median_ms": 105.8,
+        "facts_expected": 7,
+        "facts_found": 7,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 0,
+        "rows_ok": 0,
+        "invented": [],
+        "headers_left": {},
+        "repeats_kept": {},
+        "tokens": 88,
+        "characters": 294
+      },
+      "contextmd": {
+        "status": "ok",
+        "median_ms": 7.6,
+        "facts_expected": 7,
+        "facts_found": 7,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 0,
+        "rows_ok": 0,
+        "invented": [],
+        "headers_left": {},
+        "repeats_kept": {},
+        "tokens": 75,
+        "characters": 264,
+        "warnings_detected": [
+          "IMAGES_NOT_EXTRACTED",
+          "MERGED_CELLS",
+          "NESTED_TABLE",
+          "TRACKED_CHANGES"
+        ],
+        "warnings_missed": [],
+        "false_alarms": []
+      },
+      "contextmd-cleaned": {
+        "status": "ok",
+        "median_ms": 7.4,
+        "facts_expected": 7,
+        "facts_found": 7,
+        "missing": [],
+        "duplicated": [],
+        "rows_expected": 0,
+        "rows_ok": 0,
+        "invented": [],
+        "headers_left": {},
+        "repeats_kept": {},
+        "tokens": 75,
+        "characters": 264,
+        "warnings_detected": [
+          "IMAGES_NOT_EXTRACTED",
+          "MERGED_CELLS",
+          "NESTED_TABLE",
+          "TRACKED_CHANGES"
+        ],
+        "warnings_missed": [],
+        "false_alarms": []
+      }
+    },
+    "encrypted.docx": {
+      "pypdf": {
+        "status": "not_applicable"
+      },
+      "markitdown": {
+        "status": "failed",
+        "error": "FileConversionException",
+        "expected_failure": true
+      },
+      "contextmd": {
+        "status": "failed",
+        "error": "DOCX_ENCRYPTED",
+        "expected_failure": true
+      },
+      "contextmd-cleaned": {
+        "status": "failed",
+        "error": "DOCX_ENCRYPTED",
+        "expected_failure": true
+      }
+    },
+    "legacy.doc": {
+      "pypdf": {
+        "status": "not_applicable"
+      },
+      "markitdown": {
+        "status": "not_applicable"
+      },
+      "contextmd": {
+        "status": "failed",
+        "error": "LEGACY_DOC",
+        "expected_failure": true
+      },
+      "contextmd-cleaned": {
+        "status": "failed",
+        "error": "LEGACY_DOC",
+        "expected_failure": true
+      }
+    }
+  }
+}

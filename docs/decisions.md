@@ -238,3 +238,87 @@ for PDF scripts (`quickjs-eval.wasm`) is not served at all.
 **Preview safety.** react-markdown with raw HTML skipped, images replaced by
 their alt text (no remote loading), links only for http(s) and mailto. Full
 unsafe-content tests are Milestone 4.
+
+## D25. Each parse runs in a separate process with a time limit
+**Decision.** `parse_isolated` starts a fresh `spawn` process per file, reads
+the result from a pipe with a deadline (60 s), and kills the process when the
+deadline passes. The parent keeps the temporary file and deletes it whatever
+happens; the child returns plain data that the parent validates again. At
+most 2 parses run at once.
+**Why a process.** A thread stuck inside a C extension cannot be stopped; a
+process can, and its memory is released when it ends.
+**Cost.** About 0.04 s to start the process and 0.23 s to import the parsers
+(measured), so about 0.3 s per upload.
+**Memory.** `RLIMIT_AS` is set where the OS allows it (Linux). macOS raises
+`ValueError: current limit exceeds maximum limit`, so on macOS only the time
+limit applies. Documented, not hidden.
+**Evidence.** With the limit at 0.5 s, the 90-page fixture (3.8 s to parse)
+returns 504 in under 2 s, leaves no child process and no temporary folder,
+and the next upload works. Removing the kill makes the test fail. The final
+kill after a normal finish is a backup that the test cannot isolate.
+
+## D26. Two-column pages: find the gutter, then read left before right
+**Decision.** On each page, look in the middle 40% for an empty vertical
+strip at least 10 pt wide that at most 2% of the words cross, with at least
+5 lines on each side. If found: split lines that span the gutter, order
+blocks by band (between full-width lines and tables), then left column, then
+right column, and only join lines into a paragraph when they overlap
+horizontally. The page is always flagged `MULTI_COLUMN`.
+**What it replaced.** The Milestone 2 rule looked for wide gaps inside
+lines. A fixture with 24 distinct sentences showed it failing two ways:
+rows not aligned → right order lost and no warning; rows aligned → warning,
+but 0 of 24 sentences intact. After: 24/24 in order for both
+(benchmark, before/after scored with the same code).
+**Limits.** Tested on two layouts. Three columns, sidebars and figures that
+cross the gutter are untested.
+
+## D27. Word tracked changes are read as if accepted
+**Decision.** For paragraphs containing `w:ins`, text is read from the XML,
+skipping anything inside `w:del` / `w:moveFrom`. The `TRACKED_CHANGES` warning
+says so.
+**Why.** python-docx's `paragraph.text` silently dropped inserted text (the
+benchmark's only missing fact for ContextMD). "Accepted" matches what a
+reader of the finished document expects; the warning covers the other case.
+**Evidence.** `hard.docx` now has both an insertion (kept once) and a
+deletion (absent).
+
+## D28. Request guard outside FastAPI
+**Decision.** An ASGI wrapper (`Guard`) checks the Host header (127.0.0.1,
+localhost, [::1]), refuses foreign `Origin` headers, refuses a declared
+`Content-Length` over the limit, and counts bytes as they arrive for
+requests without one. Limits: upload 20 MiB plus form overhead, render JSON
+64 MiB, anything else 64 KiB; render output 50 MiB.
+**Why outside.** FastAPI parses a multipart upload into its own temporary
+file before the route runs. The Milestone 1 byte count in the route stopped
+processing but not the disk write. Found while reading the code for this
+milestone.
+**Evidence.** Each check has a test, and each test fails when its check is
+removed.
+
+## D29. Offline proof with an audit hook
+**Decision.** `CONTEXTMD_BLOCK_NETWORK=1` installs `sys.addaudithook` in the
+server and in each parse process, rejecting `socket.connect` and
+`getaddrinfo` for non-loopback addresses. A test converts every fixture under
+the hook; the benchmark runs all four tools under it.
+**Alternatives.** Turning off Wi-Fi (not repeatable), a firewall rule (needs
+admin rights). The hook is repeatable in CI and also catches DNS lookups.
+
+## Handoff: parser choice, weakest case, cleanup trade-off, keeping the PDF
+- **Parser choice.** pdfplumber for PDFs because the structure rules need
+  per-character positions and fonts plus ruled-table detection; python-docx
+  for Word because it exposes the body in order with styles and numbering.
+  Cost: pdfplumber is about 25 times slower than pypdf on plain text
+  (3.3 s vs 0.14 s for 90 pages), almost all inside pdfplumber's object model.
+- **Weakest observed case.** Multi-column layout. It produced the worst
+  measured result in the project (0 of 24 sentences intact before D26) and
+  remains a heuristic. Second: anything that is only an image (no OCR).
+- **Cleanup trade-off.** Margin-only, page-share thresholds and exact
+  matching (apart from page counters) mean some real headers are missed
+  (headers with a date or chapter name that changes). In return, body text
+  is never removed: the repeated-body fixture keeps all 4 copies. A missed
+  header costs a few tokens; a deleted sentence costs correctness.
+- **When to keep the original PDF.** When layout carries meaning (forms,
+  charts, diagrams, complex tables), when the page is scanned, when someone
+  must check exact formatting or signatures, or when the model accepts PDFs
+  directly and reads images. Markdown is better for long text-heavy
+  documents where removing noise and choosing sections matters.

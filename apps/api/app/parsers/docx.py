@@ -52,6 +52,22 @@ def _list_info(p: DocxParagraph):
     return None
 
 
+def _paragraph_text(p: DocxParagraph) -> str:
+    """Text as if tracked changes were accepted: insertions included, deletions left out.
+
+    python-docx's paragraph.text skips runs inside <w:ins>, so an inserted sentence
+    would silently disappear. Deleted text is stored as <w:delText>, which is never read.
+    """
+    if not p._p.xpath(".//w:ins"):
+        return p.text
+    parts = []
+    for el in p._p.iter(f"{W}t", f"{W}tab", f"{W}br", f"{W}cr"):
+        if el.xpath("ancestor::w:del | ancestor::w:moveFrom"):
+            continue
+        parts.append(el.text or "" if el.tag == f"{W}t" else "\t" if el.tag == f"{W}tab" else "\n")
+    return "".join(parts)
+
+
 def _cell_text(cell, notes: set) -> str:
     parts = [p.text for p in cell.paragraphs]
     for inner in cell.tables:  # nested table: keep its text inside the cell, and warn
@@ -98,8 +114,9 @@ def parse_docx(path: Path, display_name: str) -> Document:
     if body.xpath(".//w:ins | .//w:del | .//w:moveFrom | .//w:moveTo"):
         warnings.append(ExtractionWarning(
             code="TRACKED_CHANGES", severity="warning", location=Location(),
-            reason="This document has tracked changes. Inserted or deleted text may be missing or out of date.",
-            action="Accept or reject all changes in Word, save, and convert again."))
+            reason="This document has tracked changes. They were read as if accepted: insertions are included "
+                   "and deletions are left out.",
+            action="If that is not the version you want, accept or reject the changes in Word and convert again."))
     if body.xpath(".//w:drawing | .//w:pict"):
         warnings.append(ExtractionWarning(
             code="IMAGES_NOT_EXTRACTED", severity="info", location=Location(),
@@ -133,7 +150,7 @@ def parse_docx(path: Path, display_name: str) -> Document:
                     action="Compare the table with the original."))
             continue
 
-        text = item.text.rstrip()  # trailing spaces would become a Markdown line break
+        text = _paragraph_text(item).rstrip()  # trailing spaces would become a Markdown line break
         if not text.strip():
             continue
         style = item.style.name if item.style is not None else ""

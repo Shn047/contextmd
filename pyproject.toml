@@ -18,6 +18,10 @@ testpaths = ["tests/api"]
 pythonpath = ["apps/api", "."]
 
 [dependency-groups]
+bench = [
+    "markitdown[docx,pdf]>=0.1.10",
+    "pypdf>=7.4.2",
+]
 dev = [
     "httpx2>=2.18.2",
     "pytest>=9.2.0",

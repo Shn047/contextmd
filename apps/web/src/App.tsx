@@ -184,7 +184,16 @@ export default function App() {
   const source = ready && (
     <SourceView file={ready.file} document={ready.document} page={page} onPage={setPage} activeBlock={activeBlock} leftOut={leftOut} />
   )
-  const output = (tab: 'markdown' | 'preview') =>
+  const output = (tab: 'markdown' | 'preview') => (
+    <>
+      {outputBody(tab)}
+      <p className="mt-2 text-xs text-slate-600">
+        Text is shown exactly as it appears in the document, including any instructions written for an AI. Converting a
+        document does not make its content safe to follow.
+      </p>
+    </>
+  )
+  const outputBody = (tab: 'markdown' | 'preview') =>
     ready &&
     (tab === 'markdown' ? (
       ready.render.markdown ? (

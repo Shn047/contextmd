@@ -22,4 +22,4 @@ def expected(fixtures):
 @pytest.fixture
 def client():
     from app.main import app
-    return TestClient(app)
+    return TestClient(app, base_url="http://127.0.0.1")  # the guard only answers local host names

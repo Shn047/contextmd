@@ -1,0 +1,100 @@
+# Benchmark
+
+ContextMD compared with plain PDF text extraction (pypdf) and Microsoft
+MarkItDown on 15 generated documents. Full numbers: [`results/latest.md`](results/latest.md)
+and [`results/latest.json`](results/latest.json).
+
+```
+make benchmark        # = CONTEXTMD_BLOCK_NETWORK=1 uv run --group bench python -m benchmarks.run
+```
+
+The comparison tools live in a separate dependency group (`bench`), so the
+app never installs them. The run blocks every non-local network connection
+(`CONTEXTMD_BLOCK_NETWORK=1`) for all four tools.
+
+## What is measured
+
+| Measure | How |
+| --- | --- |
+| Facts | Sentences, headings and table values from the fixture generator's input (never from a tool's output), each expected as often as it occurs in the source. Reported separately as missing and duplicated. |
+| Table rows | Each data row's label and values appear on one line, in order. |
+| Order | For the two-column fixtures: all 24 sentences whole and in reading order. |
+| Invented text | Text that exists only as an image (scans) or was deleted (tracked deletion) must not appear. |
+| Warnings | Only ContextMD reports warnings: expected codes detected, missed, and false alarms. |
+| Cleanup | Repeated running headers left after cleanup; a sentence repeated in the body must survive. |
+| Tokens, time | cl100k_base for every output; median of 3 in-process runs. Measured separately from correctness. |
+
+Normalisation is the same for every tool: whitespace collapsed, Markdown
+backslash escapes removed (`A\|B` → `A|B`), and Markdown links reduced to
+their visible text.
+
+## Results (run 2026-12-26, Apple M2 laptop, macOS 26.6, 8 CPUs)
+
+Fixtures: 9 PDFs (demo report, plain text, repeated body sentence, two
+two-column layouts, text plus chart, scanned, blank, 90 pages), 1 encrypted
+PDF, 3 Word files (basic, repeated headings, merged/nested/tracked changes),
+1 encrypted Word file, 1 old `.doc`.
+
+- **Text recovery is equal on these files.** Every tool that could open a
+  file found every expected fact, with no duplicates (pypdf on the 6 PDFs
+  that have facts to check, MarkItDown and ContextMD on 9 files). Generated documents are easy; this
+  does not show equal recovery on real-world files.
+- **Reading order.** MarkItDown interleaves the two columns on both
+  two-column fixtures. pypdf and ContextMD keep the order. pypdf is helped
+  here by ReportLab writing the text stream column by column; real PDFs
+  often do not.
+- **Silent gaps vs explained gaps.** On the scanned PDF, pypdf returns 1
+  token and MarkItDown 0, with no message. ContextMD returns placeholders
+  for both pages, two `POSSIBLE_SCAN` warnings and `NO_TEXT_RECOVERED`, and
+  disables export. ContextMD detected 12 of 12 expected warnings across the
+  fixtures with 0 false alarms.
+- **Cleanup.** On the demo report all tools keep the 4 running headers;
+  ContextMD with approved cleanup leaves 0 and the results table intact.
+  The repeated body sentence keeps all 4 copies.
+- **Tokens.** Demo report: pypdf 179, MarkItDown 205, ContextMD 214, after
+  cleanup 150. ContextMD's raw output is the largest because of Markdown
+  syntax (`#`, table pipes) and the scan placeholder. Fewer tokens is not
+  evidence of better answers from a model; that was not tested.
+- **Speed.** 90-page PDF: pypdf 138 ms, ContextMD 3.3 s, MarkItDown 4.8 s.
+  Profiling shows almost all of ContextMD's time is pdfplumber building
+  per-character objects (positions and fonts), which the structure rules
+  need; ContextMD's own code does not appear in the top 30 entries. pypdf
+  does not compute positions per character.
+- **Refusals.** All tools refused the encrypted PDF and encrypted Word file.
+  ContextMD reports a specific code and action (`PDF_ENCRYPTED`,
+  `DOCX_ENCRYPTED`, `LEGACY_DOC`); the old `.doc` is not applicable to the
+  other two tools.
+
+## An observed failure, and what was changed
+
+The first two-column fixture repeated the same text in both columns, so it
+could not detect wrong order. Replacing it with 24 distinct sentences
+exposed a real failure. Scoring the Milestone 3 parser (commit `a89e803`)
+with the same scorer:
+
+| Fixture | Before | After |
+| --- | --- | --- |
+| two-column, rows not aligned | 24/24 sentences, **wrong order, no warning** | 24/24 in order, warned |
+| two-column, rows aligned | **0/24 sentences intact** (lines joined across columns), warned | 24/24 in order, warned |
+| hard.docx | 6/7, **tracked insertion missing** | 7/7, deletion still absent |
+
+Changes: two-column pages are found by an empty vertical strip (gutter) that
+almost no word crosses and read left column then right (decision D26);
+tracked changes in Word are read as if accepted (D27).
+
+Scoring errors found on the way, and fixed: values that occur twice in the
+source ("12" in a table and in a Thai sentence) were first counted as
+duplicates for every tool; MarkItDown's Markdown links first hid a sentence
+it had actually kept.
+
+## What remains uncertain
+
+- All 15 documents are generated by ReportLab and python-docx. Real PDFs
+  (scanned office documents, LaTeX papers, slides exported to PDF) have
+  messier text streams, so these numbers are not a quality claim for them.
+- The two-column rule is tested on two layouts. Three columns, sidebars and
+  a figure crossing the gutter are not tested.
+- Timing is one laptop, in-process, warm. The app adds about 0.3 s per
+  upload for the separate parse process.
+- A larger evaluation would need 50–100 legally reusable real documents with
+  manually checked references, and a held-out set kept aside before tuning.

@@ -2,7 +2,7 @@
 WEB := npm --prefix apps/web
 API := uv run uvicorn --app-dir apps/api app.main:app --host 127.0.0.1 --port 8000
 
-.PHONY: setup tokenizer fixtures api web dev check e2e
+.PHONY: setup tokenizer fixtures api web dev check e2e benchmark offline-check
 
 setup:            ## install exact locked dependencies
 	@node -e 'const [a,b]=process.versions.node.split(".").map(Number); if (a<22||(a===22&&b<13)) {console.error("Node "+process.versions.node+" is too old: run nvm use"); process.exit(1)}'
@@ -32,3 +32,9 @@ check:            ## backend tests, frontend lint, type check and production bui
 
 e2e: fixtures     ## browser tests against the real services
 	cd apps/web && npx playwright test
+
+benchmark:        ## ContextMD vs pypdf and MarkItDown, network blocked; writes benchmarks/results/
+	CONTEXTMD_BLOCK_NETWORK=1 uv run --group bench python -m benchmarks.run
+
+offline-check:    ## run the API with all non-local network access blocked (then use the app as usual)
+	CONTEXTMD_BLOCK_NETWORK=1 $(API)

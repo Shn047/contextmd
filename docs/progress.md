@@ -66,5 +66,33 @@
   one sentence comparing it with all recovered text, then what removed
   tokens, in plain words; the budget behind a "Set a token budget" link;
   the encoding name in the note. A/B/C remain the internal names (D21).
-- Next: Milestone 4 — subprocess limits, full safety tests, CI, benchmark,
-  README.
+
+## Milestone 4: reliability and evidence — done (2026-12-26)
+- Safety: parse in a separate process with a time limit (D25), request
+  guard for Host, Origin and byte limits (D28), page limit, output limit,
+  generic error handler, offline proof with an audit hook (D29), preview
+  note that conversion does not make content safe to follow.
+- Fixes from measurement: two-column reading order (D26), Word tracked
+  insertions (D27), per-page memory released.
+- New fixtures: two-column (distinct sentences), two-column-aligned,
+  long.pdf (90 pages), unsafe.docx, a tracked deletion in hard.docx (16 total).
+- Benchmark vs pypdf 7.4.2 and MarkItDown 0.1.10 on 15 documents, network
+  blocked: `benchmarks/README.md`, `benchmarks/results/latest.{json,md}`.
+- CI workflow `.github/workflows/ci.yml`: written and YAML-checked, **not yet
+  run on GitHub** (no push from here). A fresh copy of the repo passed
+  `make setup` and `make check` (102 passed, 0 skipped).
+- Commands and results:
+  - `uv run pytest -q` → 102 passed
+  - `npm --prefix apps/web run lint` → clean; `run build` → built
+  - `cd apps/web && npx playwright test` → 16 passed
+  - `make benchmark` → all tools ran; results committed
+  - Mutations caught: no kill on timeout, no Origin check, no streamed byte
+    count, no Content-Length check, network guard disabled, image override
+    removed from the preview. Not isolated by a test: the backup kill after
+    a normal finish (D25).
+- Found and fixed while testing: upload bytes written to disk before the
+  size check (D28); a timeout test that passed without killing anything
+  (needed a genuinely slow file); benchmark scoring errors (values that
+  occur twice in the source, Markdown links); three wrong numbers in the
+  first draft of the benchmark README.
+- Not done: no licence chosen; CI unverified until pushed.

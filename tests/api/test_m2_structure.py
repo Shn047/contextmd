@@ -147,6 +147,8 @@ def test_docx_hard_features_are_warned_and_values_kept_once(fixtures, expected):
     assert all(md.count(v) == 1 for v in exp["nested"])
     assert render(doc).status == "needs_review"
     assert "Before the insertion. \n" not in md  # no trailing space that Markdown would read as a line break
+    assert md.count(exp["inserted"]) == 1  # tracked insertion read as accepted (D27)
+    assert exp["deleted"] not in md  # tracked deletion left out
 
 
 # ── Formats and archive safety ─────────────────────────────────────────────

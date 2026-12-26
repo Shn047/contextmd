@@ -6,6 +6,8 @@ conservative: when unsure, keep the text once and warn, rather than guess.
 Thresholds are named constants so they can be tuned and cited.
 """
 
+import os
+from bisect import bisect_right
 from dataclasses import dataclass, field
 from importlib.metadata import version
 from pathlib import Path
@@ -24,6 +26,7 @@ from app.core.structure import assign_heading_paths, looks_like_header_row
 
 PARSER = ParserInfo(name="contextmd-pdf", version=f"2+pdfplumber-{version('pdfplumber')}")
 
+MAX_PAGES = int(os.environ.get("CONTEXTMD_MAX_PAGES", "100"))
 MARGIN_FRACTION = 0.10       # top/bottom 10% of a page: candidate running headers and footers
 HEADING_SIZE_RATIO = 1.15    # a heading is at least 15% larger than the body text...
 HEADING_MAX_CHARS = 120      # ...short...
@@ -31,8 +34,9 @@ HEADING_MAX_LINES = 2        # ...and at most two lines
 MIN_BODY_CHARS = 40          # fewer body characters than this: the page has no real text
 SCAN_MIN_IMAGE_FRACTION = 0.03   # with no text, any image covering >= 3% of the page suggests a scan
 MIXED_MIN_IMAGE_FRACTION = 0.15  # with text, images covering >= 15% may hold content we cannot read
-COLUMN_GAP_PT = 18           # a horizontal gap this wide inside a "line" suggests two columns
-COLUMN_MIN_LINES = 5         # ...when at least 5 body lines have one near the middle (D14)
+COLUMN_GUTTER_MIN_PT = 10    # two columns: a vertical strip at least this wide, in the middle 40% of the page,
+COLUMN_MAX_CROSSING = 0.02   # ...crossed by at most 2% of the words (a title may span both columns),
+COLUMN_MIN_LINES = 5         # ...with at least 5 lines of text on each side (D26)
 
 
 @dataclass
@@ -44,6 +48,15 @@ class _Page:
     margins: list = field(default_factory=list)     # lines in the top/bottom margin
     tables: list = field(default_factory=list)      # (bbox, rows, header_rows, inferred)
     image_fraction: float = 0.0
+    gutter: float | None = None                    # x of the gap between two columns, when found
+    separators: list = field(default_factory=list)  # tops of full-width lines and tables on a two-column page
+
+    def key(self, top: float, x0: float, x1: float) -> tuple:
+        """Reading order: by band (between full-width lines), then left column, right column, then top."""
+        if self.gutter is None:
+            return (0, 0, top)
+        col = 0 if x1 <= self.gutter else 1 if x0 >= self.gutter else -1
+        return (bisect_right(self.separators, top + 0.01), col, top)
 
 
 def _lines(words: list[dict]) -> list[dict]:
@@ -62,25 +75,65 @@ def _lines(words: list[dict]) -> list[dict]:
         line["x0"] = min(w["x0"] for w in line["words"])
         line["x1"] = max(w["x1"] for w in line["words"])
         line["size"] = median(w.get("size", line["height"]) for w in line["words"])
-        gaps = [b["x0"] - a["x1"] for a, b in zip(line["words"], line["words"][1:])]
-        line["max_gap"], line["gap_at"] = max(((g, a["x1"] + g / 2) for g, a in zip(gaps, line["words"])),
-                                              default=(0.0, 0.0))
     return lines
 
 
 def _paragraphs(lines: list[dict]) -> list[list[dict]]:
-    """Consecutive lines belong to one paragraph unless the gap or font size says otherwise."""
+    """Consecutive lines (in reading order) belong to one paragraph unless the gap, font size or
+    horizontal position says otherwise. Lines must overlap horizontally, so the end of the left
+    column never joins the top of the right column."""
     groups: list[list[dict]] = []
     for line in lines:
         prev = groups[-1][-1] if groups else None
         if prev is not None:
             gap = line["top"] - prev["bottom"]
             same_size = abs(line["size"] - prev["size"]) <= 0.5
-            if gap <= 0.6 * min(line["height"], prev["height"]) and same_size:
+            overlap = line["x0"] < prev["x1"] and prev["x0"] < line["x1"]
+            if -1 <= gap <= 0.6 * min(line["height"], prev["height"]) and same_size and overlap:
                 groups[-1].append(line)
                 continue
         groups.append([line])
     return groups
+
+
+def _gutter(words: list[dict], width: float) -> float | None:
+    """The x position of an empty vertical strip between two columns, or None.
+
+    Scans the middle 40% of the page in 2-point steps for positions that (almost)
+    no word crosses, takes the widest such strip, and accepts it only if it is
+    wide enough and both sides hold several lines of text. A single-column page
+    has words crossing every position in the middle, so it never qualifies.
+    """
+    if len(words) < 20:
+        return None
+    allowed = int(COLUMN_MAX_CROSSING * len(words))
+    best, start, x = (0.0, None), None, 0.3 * width
+    while x <= 0.7 * width:
+        crossing = sum(1 for w in words if w["x0"] < x < w["x1"])
+        if crossing <= allowed:
+            start = x if start is None else start
+            if x - start > best[0]:
+                best = (x - start, (start + x) / 2)
+        else:
+            start = None
+        x += 2.0
+    run, middle = best
+    if run < COLUMN_GUTTER_MIN_PT or middle is None:
+        return None
+    left = [w for w in words if w["x1"] <= middle]
+    right = [w for w in words if w["x0"] >= middle]
+    if len(_lines(left)) < COLUMN_MIN_LINES or len(_lines(right)) < COLUMN_MIN_LINES:
+        return None
+    return round(middle, 2)
+
+
+def _split_at(line: dict, gutter: float) -> list[dict]:
+    """A visual line that spans both columns without a word on the gutter is really two lines."""
+    if any(w["x0"] < gutter < w["x1"] for w in line["words"]):
+        return [line]  # a word sits on the gutter: a full-width line such as a title
+    left = [w for w in line["words"] if w["x1"] <= gutter]
+    right = [w for w in line["words"] if w["x0"] >= gutter]
+    return _lines(left) + _lines(right) if left and right else [line]
 
 
 def _inside(word: dict, bbox) -> bool:
@@ -135,7 +188,15 @@ def _read_pages(pdf) -> list[_Page]:
         for line in _lines(words):
             in_body = margin <= line["top"] and line["bottom"] <= page.height - margin
             (p.lines if in_body else p.margins).append(line)
+        p.gutter = _gutter([w for line in p.lines for w in line["words"]], page.width)
+        if p.gutter is not None:
+            p.lines = [part for line in p.lines for part in _split_at(line, p.gutter)]
+            full_width = [l["top"] for l in p.lines if p.key(0, l["x0"], l["x1"])[1] == -1]
+            full_width += [t[0][1] for t in p.tables if t[0][0] < p.gutter < t[0][2]]
+            p.separators = sorted(full_width)
+        p.lines.sort(key=lambda l: p.key(l["top"], l["x0"], l["x1"]))
         pages.append(p)
+        page.close()  # release pdfplumber's per-page character cache; 100 pages would otherwise stay in memory
     return pages
 
 
@@ -147,6 +208,9 @@ def _body_font_size(pages: list[_Page]) -> float:
 def parse_pdf(path: Path, display_name: str) -> Document:
     try:
         with pdfplumber.open(path) as pdf:
+            if len(pdf.pages) > MAX_PAGES:  # checked before any page is read
+                raise ConversionError(413, "TOO_MANY_PAGES", f"This PDF has {len(pdf.pages)} pages; the limit is {MAX_PAGES}.",
+                                      "Split the PDF, or export only the pages you need.")
             pages = _read_pages(pdf)
     except (PdfminerException, PDFPasswordIncorrect, PDFEncryptionError, PDFSyntaxError, PSException) as exc:
         # pdfplumber wraps pdfminer's error; unwrap it to tell "locked" from "broken".
@@ -162,13 +226,16 @@ def parse_pdf(path: Path, display_name: str) -> Document:
     blocks, warnings = [], []
 
     for p in pages:
-        items = [(line["top"], "margin", [line]) for line in p.margins]  # each margin line stays separate
-        items += [(g[0]["top"], "body", g) for g in _paragraphs(p.lines)]
-        items += [(t[0][1], "table", t) for t in p.tables]
+        # Sort keys: top margin lines first, bottom margin lines last, body in reading order.
+        half = p.height / 2
+        items = [((-1, 0, l["top"]) if l["top"] < half else (2**31, 0, l["top"]), "margin", [l]) for l in p.margins]
+        items += [(p.key(g[0]["top"], min(l["x0"] for l in g), max(l["x1"] for l in g)), "body", g)
+                  for g in _paragraphs(p.lines)]
+        items += [(p.key(t[0][1], t[0][0], t[0][2]), "table", t) for t in p.tables]
         body_chars = sum(len(l["text"]) for l in p.lines) + sum(len(c) for t in p.tables for r in t[1] for c in r)
         scanned = body_chars < MIN_BODY_CHARS and p.image_fraction >= SCAN_MIN_IMAGE_FRACTION
         if scanned:  # placed after the top margin lines, before the bottom ones
-            items.append((p.height * MARGIN_FRACTION, "placeholder", None))
+            items.append(((0, -1, p.height * MARGIN_FRACTION), "placeholder", None))
         n = 0
         page_blocks = []
         for top, kind, payload in sorted(items, key=lambda i: i[0]):
@@ -222,12 +289,12 @@ def parse_pdf(path: Path, display_name: str) -> Document:
                        "Text or data inside them is not in the output.",
                 action="Check the page for charts or pictures of text, and add what matters by hand."))
 
-        split = [l for l in p.lines if l["max_gap"] >= COLUMN_GAP_PT and 0.3 * p.width <= l["gap_at"] <= 0.7 * p.width]
-        if len(split) >= COLUMN_MIN_LINES:
+        if p.gutter is not None:
             warnings.append(ExtractionWarning(
                 code="MULTI_COLUMN", severity="warning", location=Location(page=p.number),
-                reason=f"Page {p.number} looks like it has two columns. Lines from both columns may be joined in the wrong order.",
-                action="Read this page against the original, or select only the parts you need."))
+                reason=f"Page {p.number} appears to have two columns. It was read column by column (left, then right), "
+                       "which is a best guess.",
+                action="Check the order against the original page, especially around headings and figures."))
         blocks += page_blocks
 
     # Heading levels: the largest heading size is level 1, the next level 2, and so on (at most 3 levels).
