@@ -74,7 +74,9 @@ class Table(BlockBase):
     kind: Literal["table"] = "table"
     rows: tuple[tuple[str, ...], ...] = Field(min_length=1, max_length=5_000)
     header_rows: int = Field(default=0, ge=0)
-    header_inferred: bool = False  # True when neutral column labels were generated
+    # True when the header row is a guess (not bold or marked as a header in the source).
+    # With header_rows == 0, the serializer writes neutral labels "Column 1", "Column 2", ...
+    header_inferred: bool = False
 
     @model_validator(mode="after")
     def _rectangular(self):
@@ -99,6 +101,7 @@ Block = Annotated[
 
 
 class Location(Frozen):
+    """Where a warning applies. Both fields empty means the whole file."""
     page: int | None = Field(default=None, ge=1)
     element: int | None = Field(default=None, ge=0)
 

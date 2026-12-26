@@ -73,7 +73,7 @@ def test_render_rejects_a_tampered_document(client, fixtures):
 
 @pytest.mark.parametrize("name, data, status, code", [
     ("notes.txt", b"just text", 415, "UNSUPPORTED_FORMAT"),
-    ("fake.pdf", b"PK\x03\x04 a zip pretending", 415, "UNSUPPORTED_FORMAT"),  # extension is not trusted
+    ("fake.pdf", b"PK\x03\x04 a zip pretending", 422, "DOCX_MALFORMED"),  # content decides, not the extension
     ("empty.pdf", b"", 422, "FILE_EMPTY"),
     ("broken.pdf", b"%PDF-1.7\n this is not really a pdf", 422, "PDF_MALFORMED"),
 ])

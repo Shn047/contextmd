@@ -82,8 +82,10 @@ def to_markdown(blocks) -> str:
     previous = None
     for block in blocks:
         md = block_to_markdown(block)
-        # Consecutive list items stay together as one list; everything else is separated by a blank line.
-        sep = "\n" if isinstance(block, ListItem) and isinstance(previous, ListItem) else "\n\n"
+        # Consecutive items of the same list type stay together; a bullet list followed by a
+        # numbered list (or any other change) is separated by a blank line.
+        same_list = isinstance(block, ListItem) and isinstance(previous, ListItem) and block.ordered == previous.ordered
+        sep = "\n" if same_list else "\n\n"
         parts.append(md if previous is None else sep + md)
         previous = block
     out = "".join(parts)

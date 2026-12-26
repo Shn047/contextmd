@@ -81,3 +81,78 @@ expected answer.
 default was left at 22.0.0. Vite 8 needs ≥22.12 and pdf.js ≥22.13.
 npm 11 blocks install scripts by default; the only blocked one is `fsevents`
 (optional macOS file watcher), left blocked.
+
+## D12. Heading detection: relative font size, short, not a sentence
+**Decision.** A paragraph is a heading if its median font size is ≥ 1.15 × the
+document's body size (median per character), it has ≤ 120 characters and ≤ 2
+lines, and it does not end in `.`, `,`, `;` or `:`. Levels are ranked by size,
+largest = level 1, capped at 3.
+**Alternatives.** Bold alone (body text is often bold for emphasis); the PDF
+outline/bookmarks (most generated PDFs have none); a trained layout model
+(heavy, not explainable in an interview).
+**Trade-off.** It misses headings that use the body size and only bold. That
+is the cheaper error: a missed heading still appears as text; a false
+heading would split sections wrongly in Milestone 3.
+**Evidence.** Raising the ratio to 9.0 makes `test_headings_are_detected_with_paths` fail.
+
+## D13. Ruled tables only; their words are removed from the text
+**Decision.** pdfplumber `find_tables()` (drawn lines) with ≥ 2 rows and ≥ 2
+columns. Words whose centre lies inside a table box are dropped from the
+paragraph text, so each value appears once. The header row is "real" only if
+every character in it is bold; otherwise a guess (`header_inferred`) needs a
+non-numeric filled first row and a number below it. `None` cells (merged or
+unplaceable) raise `TABLE_STRUCTURE_UNCERTAIN`.
+**Alternatives.** Text-alignment tables (`text` strategy): far more false
+tables in ordinary paragraphs. Camelot/Tabula: Java or Ghostscript dependency.
+**Evidence.** Disabling the word removal makes the exactly-once test fail.
+**Not yet tested.** `TABLE_STRUCTURE_UNCERTAIN` has no fixture yet (ReportLab
+merged cells); it is on the Milestone 4 list.
+
+## D14. Page states: scanned, blank, mixed, two columns
+**Decision.** Per page, count body characters (text + table cells):
+- < 40 characters and images cover ≥ 3 % → `POSSIBLE_SCAN` + an inline
+  placeholder block where the content would be.
+- < 40 characters and no images → `BLANK_PAGE` (info, no placeholder).
+- text present and images cover ≥ 15 % → `IMAGES_NOT_EXTRACTED`.
+- ≥ 5 body lines with a gap ≥ 18 pt near the middle → `MULTI_COLUMN`.
+- no body text anywhere → `NO_TEXT_RECOVERED` (error, whole file).
+**Why a count of lines, not a share.** First version: "≥ 40 % of lines".
+The two-column fixture had only 7 of 47 lines (15 %) joined across columns,
+because pdfplumber puts side-by-side lines in one line only when their tops
+match. A share depends on how many lines happen to align; an absolute count
+of clearly split lines did not fire on any single-column fixture.
+**Limits.** OCR is not done (explicit in the warning). A two-column page whose
+rows never align is not detected.
+
+## D15. Status is never "complete"
+**Decision.** `render` returns `status` = `no_issues_detected` |
+`needs_review` | `no_text`, plus `exportable` and a `reason`. A file with
+`NO_TEXT_RECOVERED` cannot be copied or downloaded. "No issues detected" means
+only that the checks found nothing.
+**Why.** The brief's core promise: a scanned file must never look like a
+successful conversion. Tested in the API and in the browser.
+
+## D16. Word: block order from the body, element indexes instead of pages
+**Decision.** python-docx `iter_inner_content()` gives paragraphs and tables in
+body order. Styles: `Heading 1–6`/`Title` → headings; numbering (`numPr`,
+looked up in `numbering.xml` to tell bullet from number) or `List …` styles →
+list items; otherwise paragraphs. Hyperlink text is kept. Merged cells keep
+their value once (`MERGED_CELLS`), nested tables are flattened into the cell
+(`NESTED_TABLE`), tracked changes and pictures raise whole-file warnings.
+`page_count` is `null`.
+**Why no pages.** Word pages depend on fonts, printer and window size; a page
+number would be invented.
+**Known gap.** Text in a tracked insertion (`w:ins`) is not in
+`paragraph.text`, so it is dropped. That is why `TRACKED_CHANGES` tells the
+user to accept changes first.
+
+## D17. Word archives are checked before opening
+**Decision.** `detect.py` reads the ZIP directory only: ≤ 2 000 entries, no
+absolute or `..` paths, no encrypted entries, sum of uncompressed sizes
+≤ 100 MiB, and `[Content_Types].xml` + `word/document.xml` must exist. The
+old binary container (magic `D0CF11E0`) is told apart: `WordDocument` stream →
+`LEGACY_DOC` ("Save As .docx"), `EncryptionInfo` stream → `DOCX_ENCRYPTED`.
+**Evidence.** A 50 KB document compressed to < 2 KB is refused when the limit
+is set to 10 KB (`test_archive_that_expands_too_much_is_rejected_before_parsing`).
+**Limit.** The declared sizes in a ZIP can lie; Milestone 4 adds the parse
+subprocess with a memory and time limit as the second line of defence.

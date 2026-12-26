@@ -1,11 +1,23 @@
 import { useRef, useState } from 'react'
-import { ApiFailure, convert, type ApiError, type DocumentModel, type RenderResult } from './api'
+import { ApiFailure, convert, type ApiError, type DocumentModel, type ExtractionWarning, type RenderResult } from './api'
 
 type State =
   | { kind: 'idle' }
   | { kind: 'processing'; name: string }
   | { kind: 'failed'; error: ApiError }
   | { kind: 'ready'; document: DocumentModel; render: RenderResult }
+
+const STATUS = {
+  no_issues_detected: { label: 'No issues detected', className: 'border-green-700 bg-green-50 text-green-900' },
+  needs_review: { label: 'Needs review', className: 'border-amber-600 bg-amber-50 text-amber-900' },
+  no_text: { label: 'No text recovered', className: 'border-red-700 bg-red-50 text-red-900' },
+} as const
+
+function where(w: ExtractionWarning) {
+  if (w.location.page != null) return `Page ${w.location.page}`
+  if (w.location.element != null) return 'Document'
+  return 'Whole file'
+}
 
 function markdownFileName(displayName: string) {
   return displayName.replace(/\.[^.]+$/, '') + '.md'
@@ -53,7 +65,7 @@ export default function App() {
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-baseline gap-x-3 px-6 py-4">
           <h1 className="text-lg font-semibold">ContextMD</h1>
-          <p className="text-sm text-slate-500">PDF to Markdown for LLMs, processed on this computer</p>
+          <p className="text-sm text-slate-500">PDF and Word to Markdown for LLMs, processed on this computer</p>
         </div>
       </header>
 
@@ -68,7 +80,7 @@ export default function App() {
             if (file) open(file)
           }}
         >
-          <p className="font-medium">Drop a PDF here, or</p>
+          <p className="font-medium">Drop a PDF or Word file here, or</p>
           <button
             type="button"
             className="mt-3 rounded-md bg-blue-700 px-4 py-2 font-medium text-white hover:bg-blue-800 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
@@ -79,9 +91,9 @@ export default function App() {
           <input
             ref={input}
             type="file"
-            accept=".pdf,application/pdf"
+            accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
             className="sr-only"
-            aria-label="PDF file"
+            aria-label="PDF or Word file"
             data-testid="file-input"
             onChange={(e) => {
               const file = e.target.files?.[0]
@@ -90,7 +102,7 @@ export default function App() {
             }}
           />
           <p className="mt-3 text-sm text-slate-500">
-            PDF up to 20 MiB. The file is converted by a service on this computer and is not uploaded anywhere else.
+            PDF or .docx, up to 20 MiB. The file is converted by a service on this computer and is not uploaded anywhere else.
           </p>
         </section>
 
@@ -110,27 +122,49 @@ export default function App() {
               <div>
                 <h2 className="text-base font-semibold" data-testid="doc-name">{state.document.display_name}</h2>
                 <p className="text-sm text-slate-500">
-                  {state.document.page_count} page{state.document.page_count === 1 ? '' : 's'} ·{' '}
+                  {state.document.page_count != null && `${state.document.page_count} page${state.document.page_count === 1 ? '' : 's'} · `}
                   {state.render.counts.blocks_included} blocks · {state.render.counts.characters.toLocaleString()} characters
                 </p>
               </div>
               <div className="flex gap-2">
                 <button
                   type="button"
+                  disabled={!state.render.exportable}
                   onClick={() => copy(state.render.markdown)}
-                  className="rounded-md border border-slate-300 bg-white px-3 py-1.5 font-medium hover:bg-slate-100 focus-visible:outline-3 focus-visible:outline-blue-700"
+                  className="rounded-md border border-slate-300 bg-white px-3 py-1.5 font-medium hover:bg-slate-100 focus-visible:outline-3 focus-visible:outline-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {copied ? 'Copied' : 'Copy Markdown'}
                 </button>
                 <button
                   type="button"
+                  disabled={!state.render.exportable}
                   onClick={() => download(state.render.markdown, state.document.display_name)}
-                  className="rounded-md bg-blue-700 px-3 py-1.5 font-medium text-white hover:bg-blue-800 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                  className="rounded-md bg-blue-700 px-3 py-1.5 font-medium text-white hover:bg-blue-800 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-blue-700"
                 >
                   Download .md
                 </button>
               </div>
             </div>
+            <div data-testid="status" className={`mt-4 rounded-md border-l-4 p-3 ${STATUS[state.render.status].className}`}>
+              <p className="font-semibold">{STATUS[state.render.status].label}</p>
+              {state.render.reason && <p>{state.render.reason}</p>}
+              {state.render.status === 'no_issues_detected' && (
+                <p className="text-sm">No problems were found by the checks. Still compare important content with the original.</p>
+              )}
+            </div>
+            {state.render.warnings.length > 0 && (
+              <ul aria-label="Warnings" data-testid="warnings" className="mt-3 space-y-2">
+                {state.render.warnings.map((w, i) => (
+                  <li key={i} className="rounded-md border border-slate-200 bg-white p-3 text-sm">
+                    <p>
+                      <span className="font-semibold">{where(w)}</span>{where(w) && ': '}
+                      {w.reason}
+                    </p>
+                    <p className="text-slate-600">{w.action}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
             <pre
               data-testid="markdown"
               className="mt-4 max-h-[70vh] overflow-auto whitespace-pre-wrap rounded-lg border border-slate-200 bg-white p-4 font-mono text-sm leading-relaxed"

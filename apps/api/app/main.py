@@ -13,9 +13,11 @@ from fastapi import FastAPI, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from app.core.detect import detect_format
 from app.core.errors import ConversionError
 from app.core.model import Document
 from app.core.render import RenderRequest, RenderResult, render
+from app.parsers.docx import parse_docx
 from app.parsers.pdf import parse_pdf
 
 MAX_UPLOAD_BYTES = int(os.environ.get("CONTEXTMD_MAX_UPLOAD_MB", "20")) * 1024 * 1024
@@ -68,15 +70,6 @@ async def _save_upload(upload: UploadFile, directory: Path) -> Path:
     return path
 
 
-def _detect_format(path: Path) -> str:
-    with open(path, "rb") as f:
-        head = f.read(8)
-    if head.startswith(b"%PDF-"):
-        return "pdf"
-    raise ConversionError(415, "UNSUPPORTED_FORMAT", "Only PDF files are supported so far.",
-                          "Choose a PDF file.")
-
-
 @app.get("/api/health")
 def health():
     return {"status": "ok"}
@@ -86,8 +79,8 @@ def health():
 async def convert(file: UploadFile):
     with tempfile.TemporaryDirectory(prefix="contextmd-") as tmp:
         path = await _save_upload(file, Path(tmp))
-        fmt = _detect_format(path)
-        document = parse_pdf(path, safe_display_name(file.filename)) if fmt == "pdf" else None
+        parse = {"pdf": parse_pdf, "docx": parse_docx}[detect_format(path)]
+        document = parse(path, safe_display_name(file.filename))
     return {"document": document.model_dump(mode="json"), "render": render(document).model_dump(mode="json")}
 
 

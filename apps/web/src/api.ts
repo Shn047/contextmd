@@ -34,6 +34,9 @@ export type RenderResult = {
   markdown: string
   counts: { blocks_total: number; blocks_included: number; characters: number; utf8_bytes: number }
   warnings: ExtractionWarning[]
+  status: 'no_issues_detected' | 'needs_review' | 'no_text'
+  exportable: boolean
+  reason: string | null
 }
 
 export type ApiError = { code: string; message: string; action: string }

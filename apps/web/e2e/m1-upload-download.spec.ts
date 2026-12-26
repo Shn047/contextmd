@@ -23,5 +23,5 @@ test('upload a PDF, see its text, and download exactly the Markdown the API prod
 test('a file that is not a PDF gets a clear message', async ({ page }) => {
   await page.goto('/')
   await page.getByTestId('file-input').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') })
-  await expect(page.getByRole('alert')).toContainText('Only PDF files are supported so far.')
+  await expect(page.getByRole('alert')).toContainText('Only PDF and Word (.docx) files are supported.')
 })
