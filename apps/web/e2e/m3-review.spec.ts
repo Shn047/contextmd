@@ -111,8 +111,21 @@ test('budget overage is shown and nothing is cut', async ({ page }) => {
   await page.getByText('Set a token budget').click()
   await page.getByLabel('Token budget', { exact: true }).fill('50')
   const r = await rendered(page, () => page.getByRole('button', { name: 'Set budget' }).click())
-  await expect(page.getByTestId('over-budget')).toContainText(`${r.tokens.final - 50} tokens over your budget of 50`)
+  const budget = page.getByTestId('budget')
+  await expect(budget).toContainText(`${r.tokens.final} of 50 tokens`)
+  await expect(budget).toContainText(`${r.tokens.final - 50} over`)
+  await expect(page.getByRole('meter')).toHaveAttribute('aria-valuenow', '50') // full bar, not beyond it
+  await expect(page.getByTestId('over-budget')).toContainText('Nothing is cut automatically')
   expect(r.markdown).toBe(original.markdown)
+
+  // Raise the budget: the same meter now shows what is left; then remove it.
+  await page.getByRole('button', { name: 'Change' }).click()
+  await page.getByLabel('Token budget', { exact: true }).fill('500')
+  await rendered(page, () => page.getByRole('button', { name: 'Set budget' }).click())
+  await expect(budget).toContainText(`${500 - r.tokens.final} to spare`)
+  await rendered(page, () => page.getByRole('button', { name: 'Remove' }).click())
+  await expect(page.getByTestId('budget')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Set a token budget' })).toBeVisible()
 })
 
 test('on a narrow screen a warning opens the original in its tab', async ({ page }) => {

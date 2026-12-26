@@ -96,3 +96,7 @@
   occur twice in the source, Markdown links); three wrong numbers in the
   first draft of the benchmark README.
 - Not done: no licence chosen; CI unverified until pushed.
+- User feedback: the token budget blended in. It is the only number with a
+  target, so it now shows as a meter ("112 of 120 tokens", green with what
+  is left, red with how much over), with Change and Remove; the input only
+  appears while editing. Browser test extended (over, raised, removed).

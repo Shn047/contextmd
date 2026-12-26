@@ -70,6 +70,112 @@ export function ReviewPanel({
   const leftOutBySelection = new Set(render.changes.excluded_by_selection)
   const headings = document.blocks.filter((b): b is Extract<Block, { kind: 'heading' }> => b.kind === 'heading')
   const [budgetText, setBudgetText] = useState(choices.budget ? String(choices.budget) : '')
+  const [editingBudget, setEditingBudget] = useState(false)
+
+  const link =
+    'rounded-sm text-sm font-medium text-blue-800 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700'
+
+  function saveBudget(text: string) {
+    const n = Number.parseInt(text, 10)
+    setEditingBudget(false)
+    onChoices({ ...choices, budget: Number.isFinite(n) && n > 0 ? n : null })
+  }
+
+  // The budget is the only number with a target, so it is shown as a meter: "will this fit?" at a glance.
+  function budgetBlock() {
+    const t = render.tokens
+    if (editingBudget) {
+      return (
+        <form
+          className="mt-4 flex items-end gap-2 text-sm"
+          onSubmit={(e) => {
+            e.preventDefault()
+            saveBudget(budgetText)
+          }}
+        >
+          <label className="flex-1">
+            Token budget
+            <input
+              autoFocus
+              inputMode="numeric"
+              value={budgetText}
+              onChange={(e) => setBudgetText(e.target.value.replace(/[^0-9]/g, ''))}
+              className="mt-1 block w-full rounded-md border border-slate-300 px-2 py-1 focus-visible:outline-2 focus-visible:outline-blue-700"
+            />
+          </label>
+          <button type="submit" className="rounded-md bg-blue-700 px-3 py-1 font-medium text-white hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">
+            Set budget
+          </button>
+          <button type="button" onClick={() => setEditingBudget(false)} className="rounded-md border border-slate-300 bg-white px-3 py-1 font-medium hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-700">
+            Cancel
+          </button>
+        </form>
+      )
+    }
+    if (t.budget === null) {
+      return (
+        <button type="button" className={`mt-4 ${link}`} onClick={() => setEditingBudget(true)}>
+          Set a token budget
+        </button>
+      )
+    }
+    const over = t.over_budget
+    const share = t.final !== null ? Math.min(100, (t.final / t.budget) * 100) : 0
+    return (
+      <div className="mt-4 rounded-md border border-slate-200 p-3" data-testid="budget">
+        <div className="flex items-baseline justify-between gap-2">
+          <p className="text-sm font-semibold">Budget</p>
+          <div className="flex gap-3">
+            <button type="button" className={link} onClick={() => setEditingBudget(true)}>
+              Change
+            </button>
+            <button
+              type="button"
+              className={link}
+              onClick={() => {
+                setBudgetText('')
+                onChoices({ ...choices, budget: null })
+              }}
+            >
+              Remove
+            </button>
+          </div>
+        </div>
+        {t.final === null ? (
+          <p className="mt-1 text-sm">{num(t.budget)} tokens. It cannot be checked while the token count is unavailable.</p>
+        ) : (
+          <>
+            <div
+              role="meter"
+              aria-label="Export size compared with the budget"
+              aria-valuemin={0}
+              aria-valuemax={t.budget}
+              aria-valuenow={Math.min(t.final, t.budget)}
+              aria-valuetext={`${num(t.final)} of ${num(t.budget)} tokens${over !== null ? `, ${num(over)} over` : ''}`}
+              className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200"
+            >
+              <div className={`h-full ${over !== null ? 'bg-red-700' : 'bg-green-700'}`} style={{ width: `${share}%` }} />
+            </div>
+            <p className="mt-1.5 flex justify-between gap-2 text-sm tabular-nums">
+              <span>
+                {num(t.final)} of {num(t.budget)} tokens
+              </span>
+              {over !== null ? (
+                <span className="font-semibold text-red-800">{num(over)} over</span>
+              ) : (
+                <span className="text-green-800">{num(t.budget - t.final)} to spare</span>
+              )}
+            </p>
+            {over !== null && (
+              <p className="mt-1 text-sm text-red-800" data-testid="over-budget">
+                Leave out sections or pages to fit. Nothing is cut automatically.
+              </p>
+            )}
+          </>
+        )}
+      </div>
+    )
+  }
 
   const toggle = <K extends 'excluded' | 'approved_cleanup' | 'excluded_pages'>(key: K, value: Choices[K][number], on: boolean) => {
     const current = choices[key] as (typeof value)[]
@@ -231,38 +337,7 @@ export function ReviewPanel({
             </dl>
           </div>
         )}
-        {t.over_budget !== null ? (
-          <p className="mt-3 text-sm text-red-800" data-testid="over-budget">
-            {num(t.over_budget)} tokens over your budget of {num(t.budget!)}. Leave out sections or pages to fit. Nothing is cut
-            automatically.
-          </p>
-        ) : (
-          t.budget !== null && t.available && <p className="mt-3 text-sm text-green-800">Within your budget of {num(t.budget)} tokens.</p>
-        )}
-        <details className="mt-3 text-sm" open={choices.budget !== null}>
-          <summary className="cursor-pointer text-slate-700 hover:text-slate-900">Set a token budget</summary>
-          <form
-            className="mt-2 flex items-end gap-2"
-            onSubmit={(e) => {
-              e.preventDefault()
-              const n = Number.parseInt(budgetText, 10)
-              onChoices({ ...choices, budget: Number.isFinite(n) && n > 0 ? n : null })
-            }}
-          >
-            <label className="flex-1">
-              Token budget
-              <input
-                inputMode="numeric"
-                value={budgetText}
-                onChange={(e) => setBudgetText(e.target.value.replace(/[^0-9]/g, ''))}
-                className="mt-1 block w-full rounded-md border border-slate-300 px-2 py-1 focus-visible:outline-2 focus-visible:outline-blue-700"
-              />
-            </label>
-            <button type="submit" className="rounded-md border border-slate-300 bg-white px-3 py-1 font-medium hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-700">
-              Set budget
-            </button>
-          </form>
-        </details>
+        {budgetBlock()}
         <p className="mt-3 text-xs text-slate-600">
           Counted with the {t.encoding} tokenizer on this Markdown. It is not the cost of uploading the original file, the full
           request to a model, or another model's tokenizer.
