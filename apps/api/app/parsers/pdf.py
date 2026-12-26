@@ -18,7 +18,8 @@ from pdfminer.psparser import PSException
 from pdfplumber.utils.exceptions import PdfminerException
 
 from app.core.errors import ConversionError
-from app.core.model import Document, ExtractionWarning, Heading, Location, Paragraph, ParserInfo, PdfSource, Placeholder, Table
+from app.core.model import (Document, ExtractionWarning, Heading, Location, PageSize, Paragraph, ParserInfo, PdfSource,
+                            Placeholder, Table)
 from app.core.structure import assign_heading_paths, looks_like_header_row
 
 PARSER = ParserInfo(name="contextmd-pdf", version=f"2+pdfplumber-{version('pdfplumber')}")
@@ -241,4 +242,5 @@ def parse_pdf(path: Path, display_name: str) -> Document:
             action="The file is probably scanned. It needs OCR, which this version does not do."))
 
     return Document(display_name=display_name, format="pdf", parser=PARSER, page_count=len(pages),
+                    pages=tuple(PageSize(width=round(p.width, 2), height=round(p.height, 2)) for p in pages),
                     blocks=assign_heading_paths(blocks), warnings=warnings)

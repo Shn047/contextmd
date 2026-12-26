@@ -9,6 +9,7 @@ dependencies = [
     "pydantic>=2.14.4",
     "python-docx>=1.2.0",
     "python-multipart>=0.0.37",
+    "tiktoken>=0.14.0",
     "uvicorn>=0.58.0",
 ]
 

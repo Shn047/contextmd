@@ -38,3 +38,24 @@ def assign_heading_paths(blocks):
             path = tuple(t for _, t in stack)
         out.append(b.model_copy(update={"heading_path": path}) if b.heading_path != path else b)
     return out
+
+
+def section_ids(blocks, heading_id: str) -> set[str]:
+    """The heading and everything under it, up to the next heading of the same or higher rank.
+
+    Margin lines (running headers, page numbers) are not part of any section:
+    leaving out the introduction must not silently remove page 2's header.
+    Those are handled by cleanup instead.
+    """
+    out, inside, level = set(), False, 0
+    for b in blocks:
+        if b.id == heading_id:
+            inside, level = True, b.level
+            out.add(b.id)
+            continue
+        if inside:
+            if isinstance(b, Heading) and b.level <= level:
+                break
+            if b.region != "margin":
+                out.add(b.id)
+    return out

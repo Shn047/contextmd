@@ -73,3 +73,15 @@ def test_invalid_shapes_are_rejected_at_the_boundary():
         Table(id="p001-b001", source=SRC, rows=(("a", "b"), ("c",)))
     with pytest.raises(ValueError):
         Heading(id="p001-b001", source=SRC, text="x", level=9)
+
+
+def test_spans_slice_the_exact_markdown_in_utf16_units():
+    from app.core.markdown import to_markdown_with_spans
+    from app.core.model import DocxSource, Paragraph
+
+    texts = ["Plain", "Thai ผล and Chinese 结果", "Outside the BMP: \U0001F41D bee", "After it"]
+    blocks = [Paragraph(id=f"e{i:04d}", source=DocxSource(element=i), text=t) for i, t in enumerate(texts)]
+    md, spans = to_markdown_with_spans(blocks)
+    units = md.encode("utf-16-le")
+    for (bid, start, end), text in zip(spans, texts):
+        assert units[start * 2:end * 2].decode("utf-16-le") == text

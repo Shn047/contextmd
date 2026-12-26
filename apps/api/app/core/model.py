@@ -115,6 +115,11 @@ class ExtractionWarning(Frozen):
     action: Annotated[str, Field(min_length=1, max_length=500)]
 
 
+class PageSize(Frozen):
+    width: float = Field(gt=0, le=20_000)   # PDF points
+    height: float = Field(gt=0, le=20_000)
+
+
 class ParserInfo(Frozen):
     name: str
     version: str
@@ -126,6 +131,7 @@ class Document(Frozen):
     format: Literal["pdf", "docx"]
     parser: ParserInfo
     page_count: int | None = Field(default=None, ge=0)  # PDFs only
+    pages: tuple[PageSize, ...] = Field(default=(), max_length=10_000)  # PDFs only, one per page
     blocks: tuple[Block, ...] = Field(max_length=50_000)
     warnings: tuple[ExtractionWarning, ...] = Field(default=(), max_length=10_000)
 
@@ -139,6 +145,10 @@ class Document(Frozen):
             unknown = [i for i in w.block_ids if i not in known]
             if unknown:
                 raise ValueError(f"warning {w.code} refers to unknown blocks {unknown}")
+        if self.format == "pdf" and len(self.pages) != self.page_count:
+            raise ValueError("a PDF needs one page size per page")
+        if self.format == "docx" and (self.pages or self.page_count is not None):
+            raise ValueError("a Word document has no fixed pages")
         for b in self.blocks:
             if (b.source.kind == "pdf") != (self.format == "pdf"):
                 raise ValueError(f"block {b.id} has a {b.source.kind} source in a {self.format} document")

@@ -35,5 +35,36 @@
   Markdown line break, bullet and numbered lists merging into one list, and
   a whole-file warning shown as "Page 1".
 - Not yet covered: a PDF table with merged cells (`TABLE_STRUCTURE_UNCERTAIN`).
-- Next: Milestone 3 — review screen, cleanup suggestions, section selection,
-  token counts.
+
+## Milestone 3: review and control — done (2026-12-26)
+- Server: cleanup suggestions (D19), sections and pages (D20), A/B/C tokens
+  with cl100k_base from a local cache (D21), block spans (D23), budget,
+  warnings marked when their content is left out.
+- Screen: Try sample (the real demo file through the normal upload route),
+  review panel (warnings, cleanup with the affected lines, sections, pages,
+  tokens, budget), original page drawn by pdf.js with the block highlighted,
+  Word element list, Markdown and Preview tabs, tabs below 1280 px, Reset
+  choices and Clear document, stale-response protection (D22).
+- New fixtures: `repeated-body.pdf`, `sections.docx` (13 in total).
+- Demo numbers (real, cl100k_base): A = 214, cleanup −64 (B = 150),
+  leaving out the introduction −38 (C = 112).
+- Commands and results:
+  - `uv run pytest -q` → 85 passed
+  - `npm --prefix apps/web run lint` → clean; `run build` → built
+  - `cd apps/web && npx playwright test` → 13 passed, three runs in a row
+  - Mutations: body text as cleanup candidate, no counter normalisation,
+    sections including margins, double attribution, characters/4 instead
+    of tokens: all caught (the last two only after adding tests). Stale
+    guard: caught when both layers are removed.
+  - Layout at 390, 600, 768, 1024, 1440: no horizontal overflow; zero
+    requests to other servers.
+- Found and fixed while testing: misleading "footer Page 1" label for page
+  numbers, a "Set" button whose name also matched "Reset choices", the whole
+  window scrolling when a warning was clicked.
+- User feedback: the token section showed the calculation (A, B, C, A − B)
+  instead of the answer. Now titled "Export size": the final count first,
+  one sentence comparing it with all recovered text, then what removed
+  tokens, in plain words; the budget behind a "Set a token budget" link;
+  the encoding name in the note. A/B/C remain the internal names (D21).
+- Next: Milestone 4 — subprocess limits, full safety tests, CI, benchmark,
+  README.

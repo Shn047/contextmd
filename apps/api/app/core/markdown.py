@@ -77,16 +77,36 @@ def block_to_markdown(block: Block) -> str:
     raise TypeError(f"unknown block {type(block).__name__}")
 
 
-def to_markdown(blocks) -> str:
-    parts = []
-    previous = None
+def _utf16_len(text: str) -> int:
+    return len(text.encode("utf-16-le")) // 2
+
+
+def to_markdown_with_spans(blocks) -> tuple[str, list[tuple[str, int, int]]]:
+    """The Markdown plus where each block sits in it, as (block_id, start, end).
+
+    Offsets count UTF-16 code units, the unit JavaScript strings use, so the
+    browser can slice the exact string it received (Python counts code points,
+    which differ for characters outside the Basic Multilingual Plane).
+    """
+    parts, spans = [], []
+    previous, pos = None, 0
     for block in blocks:
         md = block_to_markdown(block)
         # Consecutive items of the same list type stay together; a bullet list followed by a
         # numbered list (or any other change) is separated by a blank line.
         same_list = isinstance(block, ListItem) and isinstance(previous, ListItem) and block.ordered == previous.ordered
-        sep = "\n" if same_list else "\n\n"
-        parts.append(md if previous is None else sep + md)
+        if previous is not None:
+            sep = "\n" if same_list else "\n\n"
+            parts.append(sep)
+            pos += len(sep)
+        parts.append(md)
+        length = _utf16_len(md)
+        spans.append((block.id, pos, pos + length))
+        pos += length
         previous = block
     out = "".join(parts)
-    return out + "\n" if out else ""
+    return (out + "\n" if out else ""), spans
+
+
+def to_markdown(blocks) -> str:
+    return to_markdown_with_spans(blocks)[0]

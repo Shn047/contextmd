@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse
 from app.core.detect import detect_format
 from app.core.errors import ConversionError
 from app.core.model import Document
+from app.core import tokens
 from app.core.render import RenderRequest, RenderResult, render
 from app.parsers.docx import parse_docx
 from app.parsers.pdf import parse_pdf
@@ -72,7 +73,7 @@ async def _save_upload(upload: UploadFile, directory: Path) -> Path:
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok"}
+    return {"status": "ok", "tokenizer": {"encoding": tokens.ENCODING, "available": tokens.available()}}
 
 
 @app.post("/api/convert")
@@ -86,7 +87,7 @@ async def convert(file: UploadFile):
 
 @app.post("/api/render", response_model=RenderResult)
 def render_route(request: RenderRequest):
-    return render(request.document, request.excluded)
+    return render(request.document, request.excluded, request.excluded_pages, request.approved_cleanup, request.budget)
 
 
 __all__ = ["app", "Document"]

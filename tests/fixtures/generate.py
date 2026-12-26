@@ -320,6 +320,51 @@ def encrypted_docx(path: Path) -> dict:
     return {"error": "DOCX_ENCRYPTED"}
 
 
+REPEATED_BODY = "Remember to record the hive weight before feeding."
+
+
+def repeated_body_pdf(path: Path) -> dict:
+    """The same sentence in the middle of every page, plus a real running header."""
+
+    def header(canvas, doc):
+        canvas.saveState()
+        canvas.setFont("Helvetica", 9)
+        canvas.drawString(72, A4[1] - 50, "Field manual")
+        canvas.restoreState()
+
+    story = []
+    for n in range(1, 5):
+        story += [Paragraph(f"Week {n} notes describe the colony in plain words for the field team.", BODY),
+                  Spacer(1, 200), Paragraph(REPEATED_BODY, BODY)]
+        if n < 4:
+            story.append(PageBreak())
+    _doc(path).build(story, onFirstPage=header, onLaterPages=header)
+    return {"sentence": REPEATED_BODY, "pages": 4, "header": "Field manual"}
+
+
+DOCX_SECTIONS = {
+    "title": "Two sites compared",
+    "sections": [("Method", "North site paragraph: hives sat on a flat roof."),
+                 ("Method", "South site paragraph: hives sat on a sloped roof. 南区")],
+    "table": [["Site", "Hives"], ["North", "6"], ["South", "4"]],
+}
+
+
+def docx_sections(path: Path) -> dict:
+    d = DOCX_SECTIONS
+    doc = DocxDocument()
+    doc.add_heading(d["title"], level=1)
+    for heading, text in d["sections"]:
+        doc.add_heading(heading, level=2)
+        doc.add_paragraph(text)
+    t = doc.add_table(rows=3, cols=2)
+    for r, row in enumerate(d["table"]):
+        for c, v in enumerate(row):
+            t.cell(r, c).text = v
+    _save_docx(doc, path)
+    return d
+
+
 FIXTURES = {
     "simple.pdf": simple_pdf,
     "encrypted.pdf": encrypted_pdf,
@@ -332,7 +377,12 @@ FIXTURES = {
     "hard.docx": docx_hard,
     "legacy.doc": legacy_doc,
     "encrypted.docx": encrypted_docx,
+    "repeated-body.pdf": repeated_body_pdf,
+    "sections.docx": docx_sections,
 }
+
+# The "Try sample" button converts this copy through the normal upload route.
+WEB_SAMPLE = Path(__file__).resolve().parents[2] / "apps" / "web" / "public" / "samples" / "report.pdf"
 
 
 def main() -> None:
@@ -341,7 +391,9 @@ def main() -> None:
         expected = build(OUT / name)
         (OUT / f"{name}.expected.json").write_text(json.dumps(expected, indent=2, ensure_ascii=False) + "\n",
                                                    encoding="utf-8")
-    print(f"wrote {len(FIXTURES)} fixtures to {OUT}")
+    WEB_SAMPLE.parent.mkdir(parents=True, exist_ok=True)
+    WEB_SAMPLE.write_bytes((OUT / "report.pdf").read_bytes())
+    print(f"wrote {len(FIXTURES)} fixtures to {OUT} and the sample to {WEB_SAMPLE.parent}")
 
 
 if __name__ == "__main__":

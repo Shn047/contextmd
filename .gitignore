@@ -17,3 +17,6 @@ uploads/
 *.env
 .env
 .DS_Store
+
+# Copy of the generated demo report for "Try sample" (make fixtures)
+apps/web/public/samples/

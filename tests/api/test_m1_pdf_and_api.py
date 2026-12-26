@@ -46,8 +46,8 @@ def test_render_rebuilds_from_blocks_and_reset_is_exact(client, fixtures):
     with open(fixtures / "simple.pdf", "rb") as f:
         converted = client.post("/api/convert", files={"file": ("simple.pdf", f)}).json()
     doc, original = converted["document"], converted["render"]["markdown"]
-    fewer = client.post("/api/render", json={"document": doc, "excluded": ["p001-b001"]}).json()
-    assert "Field notes" not in fewer["markdown"] and fewer["counts"]["blocks_included"] == 3
+    fewer = client.post("/api/render", json={"document": doc, "excluded": ["p001-b004"]}).json()  # one paragraph
+    assert "Sentinel sentence" not in fewer["markdown"] and fewer["counts"]["blocks_included"] == 3
     reset = client.post("/api/render", json={"document": doc, "excluded": []}).json()
     assert reset["markdown"] == original  # byte-identical
 

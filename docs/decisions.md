@@ -156,3 +156,85 @@ old binary container (magic `D0CF11E0`) is told apart: `WordDocument` stream →
 is set to 10 KB (`test_archive_that_expands_too_much_is_rejected_before_parsing`).
 **Limit.** The declared sizes in a ZIP can lie; Milestone 4 adds the parse
 subprocess with a memory and time limit as the second line of defence.
+
+## D18. Choices are sets applied to the original blocks, on the server
+**Decision.** `/api/render` takes `excluded` (block IDs; a heading ID leaves
+out its section), `excluded_pages`, `approved_cleanup` and an optional
+`budget`. The result is rebuilt from the untouched blocks every time:
+R = blocks of approved cleanup, S = selection minus R, B = all − R,
+C = B − S. Cleanup suggestions are recomputed on the server and an ID it did
+not offer is rejected (422).
+**Why on the server.** One implementation of the rules, tested in Python; the
+browser only sends IDs. Sets make the result independent of click order
+(`test_choices_are_order_independent_and_reset_is_byte_identical` tries all
+6 orders), and a change cannot be applied twice.
+**Detail.** A block that is both a cleanup line and on an excluded page is
+counted under cleanup only, so A − B and B − C never count it twice
+(found by a mutation that the first test suite missed).
+
+## D19. Repeated-margin cleanup
+**Decision.** PDFs with ≥ 3 pages; candidates are only margin lines (top or
+bottom 10%), grouped by position and a comparison key: whitespace collapsed,
+and lines that are only a page counter (`3`, `Page 3`, `3 of 12`, `- 3 -`)
+compared with digits replaced. Suggested when the group is on ≥ 3 pages and
+≥ 60% of all pages. Off by default; the original text is never edited.
+**Trade-off.** A header that contains a page number inside longer text
+("Report, page 3") is not grouped. That keeps the rule from merging lines
+that only look alike; it is a known miss.
+**Evidence.** The repeated-body fixture has the same sentence mid-page on 4
+pages: it survives every cleanup. Turning off the margin-only rule or the
+counter normalisation fails tests.
+
+## D20. Sections stop at the next heading of the same or higher rank, and skip margins
+**Decision.** Leaving out a heading leaves out every following body block up
+to the next heading with level ≤ its own. Margin lines are never part of a
+section. IDs, not heading text, identify sections (two "Method" headings in
+`sections.docx` are independent).
+**Why skip margins.** Otherwise leaving out the introduction would remove the
+page-1 footer and page-2 header too, mixing selection with cleanup and making
+B − C wrong.
+
+## D21. Tokens: cl100k_base from a local cache, or "unavailable"
+**Decision.** `make tokenizer` downloads the vocabulary once through tiktoken
+into `.cache/tiktoken` (tiktoken checks its SHA-256). At request time the app
+checks that the cached file exists and matches the checksum before asking
+tiktoken for the encoding, so a missing file gives "Token count unavailable"
+instead of a network call or a characters/4 estimate.
+`encode_ordinary` counts strings such as `<|endoftext|>` as text.
+**Alternatives.** Calling `tiktoken.get_encoding` directly downloads on a
+cache miss (network during conversion). Copying the vocabulary into the repo
+adds 1.6 MB and a licence question.
+**Evidence.** A test replaces tiktoken's downloader with a failure and removes
+the cache: render still works and reports unavailable. A test compares counts
+with the reference tokenizer on Thai, Chinese and table text where
+characters/4 gives a different number (the first test, "hello world" = 2, was
+also satisfied by characters/4; caught by mutation).
+**Limit.** The counts measure this Markdown under one encoding. They say
+nothing about the cost of uploading a PDF to a model or another provider's
+tokenizer; the screen says so.
+
+## D22. Stale responses: cancel the old request and accept only the newest
+**Decision.** Each render gets a sequence number; the previous request is
+aborted; a response is applied only if its number is still the newest and the
+same document is open. While a render is pending, export is disabled.
+**Evidence.** `a delayed render response never overwrites newer choices`
+delays the first request by 1.5 s in the test. Removing both guards fails the
+test; removing either one alone does not, because the other still protects.
+The browser test therefore proves the pair, not each layer.
+
+## D23. Positions of blocks in the output use UTF-16 offsets
+**Decision.** The render result includes `spans` (block ID, start, end) so
+the browser can highlight a block in the exact string it received. Offsets
+are UTF-16 code units, JavaScript's string unit; Python's code-point offsets
+would drift after characters such as emoji. Tested with Thai, Chinese and a
+character outside the Basic Multilingual Plane.
+
+## D24. PDF preview: pdf.js with local assets only
+**Decision.** pdf.js (loaded only when a PDF is shown) with fonts, CMaps and
+image decoders served by our own Vite plugin. Its bundled JavaScript engine
+for PDF scripts (`quickjs-eval.wasm`) is not served at all.
+**Evidence.** The browser tests record every request: zero requests leave
+`127.0.0.1:5173` during the demo scenario.
+**Preview safety.** react-markdown with raw HTML skipped, images replaced by
+their alt text (no remote loading), links only for http(s) and mailto. Full
+unsafe-content tests are Milestone 4.
