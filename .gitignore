@@ -1,0 +1,19 @@
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+# Node
+node_modules/
+apps/web/dist/
+apps/web/test-results/
+apps/web/playwright-report/
+# Generated fixtures and outputs (re-create with: make fixtures)
+tests/fixtures/generated/
+benchmarks/out/
+# Tokenizer cache (make setup downloads it)
+.cache/
+# Never commit personal documents or secrets
+uploads/
+*.env
+.env
+.DS_Store
