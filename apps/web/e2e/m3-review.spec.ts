@@ -163,3 +163,43 @@ test('Word: the original is listed by element, and Preview renders the table', a
   await expect(preview.getByRole('heading', { name: 'Two sites compared', level: 1 })).toBeVisible()
   await expect(preview).toContainText('南区') // Unicode survives
 })
+
+test('the summary bar stays in view and section sizes predict the saving', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 700 })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Try sample' }).click()
+  await expect(page.getByTestId('status')).toBeVisible()
+  const cleanup = page.getByLabel(/Remove repeated header/)
+  await rendered(page, () => cleanup.check())
+
+  const intro = page.getByTestId('sections').locator('li', { hasText: 'Introduction' })
+  const size = Number(await intro.getByLabel(/tokens$/).textContent())
+  const before = Number((await page.getByTestId('summary-tokens').textContent())!.match(/^[\d,]+/)![0].replace(/,/g, ''))
+
+  // Scrolled down to the checkbox, the summary bar is still on screen and shows the new total.
+  await intro.getByRole('checkbox').scrollIntoViewIfNeeded()
+  const after = await rendered(page, () => intro.getByRole('checkbox').uncheck())
+  const bar = page.getByTestId('summary-bar')
+  await expect(bar).toBeInViewport()
+  await expect(page.getByTestId('summary-tokens')).toContainText(`${after.tokens.final.toLocaleString()} tokens`)
+  expect(Math.abs(before - after.tokens.final - size)).toBeLessThanOrEqual(3)
+  await expect(bar.getByRole('button', { name: /Download/ })).toBeEnabled()
+})
+
+test('on a wide screen the original and the Markdown stay in view while the panel scrolls', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 700 })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Try sample' }).click()
+  await expect(page.getByTestId('status')).toBeVisible()
+  const intro = page.getByTestId('sections').getByRole('checkbox', { name: /Introduction/ })
+  await intro.scrollIntoViewIfNeeded()
+  await page.getByTestId('tokens').scrollIntoViewIfNeeded() // far down the panel
+  await rendered(page, () => intro.uncheck())
+  const bar = await page.getByTestId('summary-bar').boundingBox()
+  for (const id of ['pinned-source', 'pinned-output']) {
+    const box = (await page.getByTestId(id).boundingBox())!
+    expect(box.y).toBeGreaterThanOrEqual(bar!.y + bar!.height) // below the bar, not under it
+    await expect(page.getByTestId(id)).toBeInViewport()
+  }
+  await expect(page.getByTestId('pinned-output')).not.toContainText('# Introduction')
+})

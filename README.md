@@ -8,7 +8,7 @@ headers and page numbers, lets you leave out sections or pages, and counts
 tokens before and after each change. Copy and download use exactly the string
 you reviewed.
 
-![The review screen: a warning for a scanned page, the original page with the missing region highlighted, cleanup and section choices, and the Markdown output](docs/screenshot.png)
+![The review screen: a pinned summary with the token budget, a warning for a scanned page, the original page with the missing region highlighted, cleanup and section choices, and the Markdown output](docs/screenshot.png)
 
 ## Try it
 
@@ -30,8 +30,11 @@ conclusion on page 4.
 2. Click the page 3 warning: the original opens on page 3 with the missing
    region highlighted, and the placeholder is marked in the Markdown.
 3. Approve the header and page-number cleanup, and clear **Introduction**.
-   The export size shows each change separately (214 → 150 → 112 tokens).
-4. Copy or download. **Reset choices** returns the original output byte for byte.
+   Each section and page shows its size in tokens beforehand; the export size
+   shows each change separately (214 → 150 → 112 tokens).
+4. Set a token budget of 120: the bar pinned at the top shows "8 to spare"
+   while you scroll, next to Copy and Download.
+5. Copy or download. **Reset choices** returns the original output byte for byte.
 
 ## Commands
 
@@ -139,7 +142,7 @@ documents.
 
 ## Tests
 
-`make check` runs 102 backend tests; `make e2e` runs 16 browser tests. They
+`make check` runs 104 backend tests; `make e2e` runs 18 browser tests. They
 cover the demo scenario, exact table values, scanned/blank/mixed pages, two
 column order, Word structure, cleanup and selection in every order, token
 counts against the reference tokenizer, stale responses, hostile content,

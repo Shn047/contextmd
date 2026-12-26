@@ -53,6 +53,37 @@ function useWide() {
   return wide
 }
 
+// One line in the pinned bar: the export size and, when a budget is set, how it compares.
+function SummaryTokens({ tokens: t, pending }: { tokens: RenderResult['tokens']; pending: boolean }) {
+  if (!t.available || t.final === null) return <p className="text-sm text-slate-600">Token count unavailable</p>
+  const n = (x: number) => x.toLocaleString()
+  return (
+    <p className={`flex flex-wrap items-center gap-x-2 text-sm tabular-nums ${pending ? 'text-slate-500' : 'text-slate-700'}`} data-testid="summary-tokens">
+      <span>
+        <span className="font-semibold text-slate-900">{n(t.final)}</span> tokens
+      </span>
+      {t.budget !== null && (
+        <>
+          <span aria-hidden="true" className="hidden h-1.5 w-20 overflow-hidden rounded-full bg-slate-200 sm:block">
+            <span
+              className={`block h-full ${t.over_budget !== null ? 'bg-red-700' : 'bg-green-700'}`}
+              style={{ width: `${Math.min(100, (t.final / t.budget) * 100)}%` }}
+            />
+          </span>
+          {t.over_budget !== null ? (
+            <span className="font-semibold text-red-800">{n(t.over_budget)} over {n(t.budget)}</span>
+          ) : (
+            <span className="text-green-800">{n(t.budget - t.final)} to spare</span>
+          )}
+        </>
+      )}
+    </p>
+  )
+}
+
+// Sits just below the 61 px summary bar; if a view is taller than the screen, it scrolls on its own.
+const pinnedColumn = 'sticky top-[4.5rem] min-w-0 self-start max-h-[calc(100vh-5.5rem)] overflow-auto'
+
 export default function App() {
   const [state, setState] = useState<State>({ kind: 'idle' })
   const [copied, setCopied] = useState(false)
@@ -272,25 +303,34 @@ export default function App() {
 
         {ready && (
           <section aria-label="Result">
-            <div className="flex flex-wrap items-start justify-between gap-3">
+            {/* Pinned while the page scrolls, so the effect of every choice in the panel stays in view. */}
+            <div
+              data-testid="summary-bar"
+              className="sticky top-0 z-10 -mx-4 flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2 sm:-mx-6 sm:px-6"
+            >
               <div className="min-w-0">
                 <h2 className="truncate text-base font-semibold" data-testid="doc-name">
                   {ready.document.display_name}
                 </h2>
-                <p className="text-sm text-slate-600">
-                  {ready.document.page_count != null &&
-                    `${ready.document.page_count} page${ready.document.page_count === 1 ? '' : 's'} · `}
-                  {ready.render.counts.blocks_included} of {ready.render.counts.blocks_total} blocks ·{' '}
-                  {ready.render.counts.characters.toLocaleString()} characters
-                </p>
+                <SummaryTokens tokens={ready.render.tokens} pending={ready.pending} />
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex shrink-0 gap-2">
                 <button type="button" className={button} disabled={!canExport} onClick={() => copy(ready.render.markdown)}>
-                  {copied ? 'Copied' : 'Copy Markdown'}
+                  {copied ? 'Copied' : <>Copy<span className="hidden sm:inline"> Markdown</span></>}
                 </button>
                 <button type="button" className={primary} disabled={!canExport} onClick={() => download(ready.render.markdown, ready.document.display_name)}>
-                  Download .md
+                  Download<span className="hidden sm:inline"> .md</span>
                 </button>
+              </div>
+            </div>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm text-slate-600">
+                {ready.document.page_count != null &&
+                  `${ready.document.page_count} page${ready.document.page_count === 1 ? '' : 's'} · `}
+                {ready.render.counts.blocks_included} of {ready.render.counts.blocks_total} blocks ·{' '}
+                {ready.render.counts.characters.toLocaleString()} characters
+              </p>
+              <div className="flex flex-wrap gap-2">
                 <button type="button" className={button} disabled={!hasChoices} onClick={() => applyChoices(NO_CHOICES)}>
                   Reset choices
                 </button>
@@ -333,11 +373,12 @@ export default function App() {
               </aside>
               {wide ? (
                 <>
-                  <div className="min-w-0">
+                  {/* Both views stay in view below the pinned bar while the review panel scrolls. */}
+                  <div className={pinnedColumn} data-testid="pinned-source">
                     <h3 className="border-b border-slate-200 px-3 py-2 text-sm font-medium">Original</h3>
                     <div className="pt-3">{source}</div>
                   </div>
-                  <div className="min-w-0">
+                  <div className={pinnedColumn} data-testid="pinned-output">
                     <Tabs
                       label="Output"
                       tabs={[

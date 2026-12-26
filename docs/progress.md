@@ -100,3 +100,13 @@
   target, so it now shows as a meter ("112 of 120 tokens", green with what
   is left, red with how much over), with Change and Remove; the input only
   appears while editing. Browser test extended (over, raised, removed).
+- User feedback: changing sections meant scrolling between the checkboxes
+  and the budget. Now a summary bar (file, tokens, budget state, Copy,
+  Download) stays pinned at the top while scrolling, and each section and
+  page shows its own token size, computed by the server after cleanup.
+  Leaving a section out saves within 3 tokens of its size (the joining blank
+  lines); tested on the server and in the browser. Sizes sit beside the
+  checkbox label, not inside it, so a screen reader still hears "Page 3".
+- On wide screens the Original and Markdown columns are pinned below the
+  summary bar, so the text change is visible while the panel scrolls (test
+  fails when the pinning is removed). Counts now: pytest 104, Playwright 18.

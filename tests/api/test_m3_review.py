@@ -223,3 +223,31 @@ def test_counts_match_the_reference_tokenizer_not_an_estimate():
     for text in ["ผลการทดลอง: รังผึ้ง 12 รัง", "实验结果：蜂箱十二个", "| Proposed | 0.87 | A\\|B tested |\n" * 20]:
         assert tokens.count(text) == len(reference.encode_ordinary(text))
         assert tokens.count(text) != len(text) // 4
+
+
+@needs_tokenizer
+def test_section_and_page_sizes_are_exact_counts_and_close_to_the_saving(report, expected):
+    from app.core.markdown import to_markdown
+    from app.core.structure import section_ids
+
+    exp = expected("report.pdf")
+    cleanup = [s.id for s in suggest(report)]
+    r = render(report, approved_cleanup=cleanup)
+    intro = _id(report, exp["intro_heading"])
+    size = next(s.tokens for s in r.section_sizes if s.heading_id == intro)
+    ids = section_ids(report.blocks, intro)
+    assert size == tokens.count(to_markdown([b for b in report.blocks if b.id in ids]))  # exact for its own text
+    saving = r.tokens.final - render(report, excluded=[intro], approved_cleanup=cleanup).tokens.final
+    assert abs(saving - size) <= 3, (saving, size)  # only the joining blank lines differ
+    assert [p.page for p in r.page_sizes] == [1, 2, 3, 4]
+    assert next(p.tokens for p in r.page_sizes if p.page == 2) > next(p.tokens for p in r.page_sizes if p.page == 4)
+
+
+def test_sizes_are_empty_without_tokenizer(report, monkeypatch, tmp_path):
+    monkeypatch.setattr(tokens, "_CACHE_FILE", tmp_path / "missing")
+    tokens._encoding.cache_clear()
+    try:
+        r = render(report)
+        assert r.section_sizes == [] and r.page_sizes == []
+    finally:
+        tokens._encoding.cache_clear()

@@ -64,6 +64,9 @@ export type RenderResult = {
   suggestions: CleanupSuggestion[]
   changes: { removed_by_cleanup: string[]; excluded_by_selection: string[]; excluded_warnings: number[] }
   tokens: TokenReport
+  // Each section's / page's own tokens after cleanup: about what leaving it out saves. Empty without a tokenizer.
+  section_sizes: { heading_id: string; tokens: number }[]
+  page_sizes: { page: number; tokens: number }[]
 }
 
 export type Choices = {

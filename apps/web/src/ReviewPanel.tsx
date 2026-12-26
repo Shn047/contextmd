@@ -71,6 +71,8 @@ export function ReviewPanel({
   const headings = document.blocks.filter((b): b is Extract<Block, { kind: 'heading' }> => b.kind === 'heading')
   const [budgetText, setBudgetText] = useState(choices.budget ? String(choices.budget) : '')
   const [editingBudget, setEditingBudget] = useState(false)
+  const sectionSize = new Map(render.section_sizes.map((x) => [x.heading_id, x.tokens]))
+  const pageSize = new Map(render.page_sizes.map((x) => [x.page, x.tokens]))
 
   const link =
     'rounded-sm text-sm font-medium text-blue-800 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700'
@@ -114,9 +116,16 @@ export function ReviewPanel({
     }
     if (t.budget === null) {
       return (
-        <button type="button" className={`mt-4 ${link}`} onClick={() => setEditingBudget(true)}>
-          Set a token budget
-        </button>
+        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <button
+            type="button"
+            className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+            onClick={() => setEditingBudget(true)}
+          >
+            Set a token budget
+          </button>
+          <span className="text-sm text-slate-600">See whether the export fits a limit.</span>
+        </div>
       )
     }
     const over = t.over_budget
@@ -270,13 +279,16 @@ export function ReviewPanel({
 
       {headings.length > 0 && (
         <Section title="Sections">
-          <p className="mb-2 text-sm text-slate-600">Clearing a heading leaves out everything under it.</p>
+          <p className="mb-2 text-sm text-slate-600">
+            Clearing a heading leaves out everything under it.
+            {sectionSize.size > 0 && ' The number is its size in tokens: about what leaving it out saves.'}
+          </p>
           <ul className="space-y-1 text-sm" data-testid="sections">
             {headings.map((h) => {
               const own = choices.excluded.includes(h.id)
               const inParent = !own && leftOutBySelection.has(h.id)
               return (
-                <li key={h.id} style={{ paddingLeft: `${(h.level - 1) * 1}rem` }}>
+                <li key={h.id} className="flex items-start justify-between" style={{ paddingLeft: `${(h.level - 1) * 1}rem` }}>
                   <label className="flex items-start gap-2">
                     <input
                       type="checkbox"
@@ -291,6 +303,11 @@ export function ReviewPanel({
                       {inParent && <span className="text-slate-500"> (in a left-out section)</span>}
                     </span>
                   </label>
+                  {sectionSize.has(h.id) && (
+                    <span className="shrink-0 pl-2 text-slate-500 tabular-nums" aria-label={`${sectionSize.get(h.id)} tokens`}>
+                      {num(sectionSize.get(h.id)!)}
+                    </span>
+                  )}
                 </li>
               )
             })}
@@ -300,9 +317,10 @@ export function ReviewPanel({
 
       {document.format === 'pdf' && (document.page_count ?? 0) > 1 && (
         <Section title="Pages">
-          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm" data-testid="pages">
+          {pageSize.size > 0 && <p className="mb-2 text-sm text-slate-600">The number is the page's size in tokens.</p>}
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-x-4 gap-y-1 text-sm" data-testid="pages">
             {Array.from({ length: document.page_count ?? 0 }, (_, i) => i + 1).map((p) => (
-              <li key={p}>
+              <li key={p} className="flex items-center gap-1.5">
                 <label className="flex items-center gap-1.5">
                   <input
                     type="checkbox"
@@ -312,6 +330,11 @@ export function ReviewPanel({
                   />
                   Page {p}
                 </label>
+                {pageSize.has(p) && (
+                  <span className="text-slate-500 tabular-nums" aria-label={`${pageSize.get(p)} tokens`}>
+                    {num(pageSize.get(p)!)}
+                  </span>
+                )}
               </li>
             ))}
           </ul>

@@ -76,6 +76,16 @@ class Changes(BaseModel):
     excluded_warnings: list[int]    # indexes into warnings whose content is all left out
 
 
+class SectionSize(BaseModel):
+    heading_id: str
+    tokens: int
+
+
+class PageSize(BaseModel):
+    page: int
+    tokens: int
+
+
 class Span(BaseModel):
     block_id: str
     start: int  # UTF-16 offsets into markdown
@@ -94,6 +104,11 @@ class RenderResult(BaseModel):
     suggestions: list[CleanupSuggestion]
     changes: Changes
     tokens: TokenReport
+    # The token count of each section's / page's own Markdown (after cleanup), so the user can see what a
+    # choice is worth before making it. Leaving one out saves about this much: the blank lines joining it to
+    # its neighbours are counted in the total but not here. Empty when the tokenizer is unavailable.
+    section_sizes: list[SectionSize]
+    page_sizes: list[PageSize]
 
 
 def status_of(document: Document) -> str:
@@ -131,6 +146,16 @@ def render(document: Document, excluded=(), excluded_pages=(), approved_cleanup=
         reduction_percent=round((a - c) / a * 100, 1) if have and a > 0 else None,
         budget=budget, over_budget=(c - budget) if have and budget and c > budget else None)
 
+    section_sizes, page_sizes = [], []
+    if have:
+        for h in (x for x in blocks if isinstance(x, Heading)):
+            ids = section_ids(blocks, h.id)
+            section_sizes.append(SectionSize(heading_id=h.id, tokens=tokens.count(
+                to_markdown([x for x in after_cleanup if x.id in ids]))))
+        for page in range(1, (document.page_count or 0) + 1):
+            page_sizes.append(PageSize(page=page, tokens=tokens.count(
+                to_markdown([x for x in after_cleanup if x.source.kind == "pdf" and x.source.page == page]))))
+
     gone = removed | selected_out
     excluded_warnings = []
     for i, w in enumerate(document.warnings):
@@ -156,4 +181,5 @@ def render(document: Document, excluded=(), excluded_pages=(), approved_cleanup=
                         excluded_by_selection=[x.id for x in blocks if x.id in selected_out],
                         excluded_warnings=excluded_warnings),
         tokens=token_report,
+        section_sizes=section_sizes, page_sizes=page_sizes,
     )
